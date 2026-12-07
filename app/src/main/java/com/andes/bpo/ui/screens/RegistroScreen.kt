@@ -1,29 +1,21 @@
 ﻿package com.andes.bpo.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.andes.bpo.viewmodel.RegistroViewModel
@@ -35,23 +27,14 @@ fun RegistroScreen(
     viewModel: RegistroViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsState()
-    val esEmpresa = estado.tipoAsegurado == "ASEGURADO_EMPRESA"
-    var mostrarDialogoTerminos by remember { mutableStateOf(false) }
-
-    if (mostrarDialogoTerminos) {
-        DialogoTerminosYCondiciones(
-            onDismiss = { mostrarDialogoTerminos = false },
-            onAceptar = {
-                viewModel.cambiarAceptacionTerminos(true)
-                mostrarDialogoTerminos = false
-            }
-        )
-    }
+    val esEmpresa = estado.rolSeleccionado == "ASEGURADO_EMPRESA"
+    val esAsegurado = estado.rolSeleccionado.startsWith("ASEGURADO")
+    val esLiquidador = estado.rolSeleccionado.startsWith("LIQUIDADOR")
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Crear cuenta") },
+                title = { Text("Crear nueva cuenta") },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
                         Icon(
@@ -70,47 +53,90 @@ fun RegistroScreen(
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Completa tus datos para registrarte como asegurado.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
             if (estado.registrado) {
-                Text(
-                    text = "Cuenta registrada correctamente.",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleMedium
-                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Text(
+                            text = "Cuenta creada con éxito",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Se envió un correo a ${estado.correo} con la clave provisoria. El usuario tendrá 23 horas para iniciar sesión y cambiar su contraseña.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Button(
                     onClick = { navController.popBackStack() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Volver al inicio de sesiÃ³n")
+                    Text("Volver al panel de administración")
+                }
+
+                OutlinedButton(
+                    onClick = { viewModel.reiniciarFormulario() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Registrar otro usuario")
                 }
             } else {
-                TituloSeccion("1. IdentificaciÃ³n")
+                Text(
+                    text = "Selecciona el perfil e ingresa los datos del usuario. El sistema generará automáticamente una clave provisoria válida por 23 horas y la enviará por correo.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = !esEmpresa,
-                        onClick = { viewModel.cambiarTipoAsegurado("ASEGURADO_NATURAL") },
-                        label = { Text("Persona Natural") },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        selected = esEmpresa,
-                        onClick = { viewModel.cambiarTipoAsegurado("ASEGURADO_EMPRESA") },
-                        label = { Text("Empresa") },
-                        modifier = Modifier.weight(1f)
+                TituloSeccion("1. Perfil de Cuenta")
+
+                val etiquetaRolActual = RegistroViewModel.ROLES_DISPONIBLES
+                    .firstOrNull { it.first == estado.rolSeleccionado }?.second ?: ""
+
+                SelectorDesplegable(
+                    etiqueta = "Tipo de cuenta / Rol",
+                    seleccionado = etiquetaRolActual,
+                    opciones = RegistroViewModel.ROLES_DISPONIBLES.map { it.second },
+                    onSeleccionar = { etiquetaElegida ->
+                        val codigo = RegistroViewModel.ROLES_DISPONIBLES
+                            .firstOrNull { it.second == etiquetaElegida }?.first
+                        if (codigo != null) viewModel.cambiarRol(codigo)
+                    },
+                    error = null
+                )
+
+                if (esLiquidador) {
+                    SelectorDesplegable(
+                        etiqueta = "Especialidad del Liquidador",
+                        seleccionado = estado.equipoLiquidador,
+                        opciones = RegistroViewModel.EQUIPOS_LIQUIDADOR,
+                        onSeleccionar = { viewModel.cambiarEquipoLiquidador(it) },
+                        error = estado.errores["equipo"]
                     )
                 }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                TituloSeccion("2. Identificación")
 
                 CampoRegistro(
                     etiqueta = if (esEmpresa) "RUT Empresa" else "RUT",
@@ -122,125 +148,67 @@ fun RegistroScreen(
                 )
 
                 CampoRegistro(
-                    etiqueta = if (esEmpresa) "RazÃ³n Social" else "Nombre",
+                    etiqueta = if (esEmpresa) "Razón Social" else "Nombre (solo letras)",
                     valor = estado.nombre,
                     onCambio = { viewModel.cambiarCampo("nombre", it) },
-                    error = estado.errores["nombre"]
+                    error = estado.errores["nombre"],
+                    capitalizacion = KeyboardCapitalization.Words
                 )
 
                 CampoRegistro(
-                    etiqueta = if (esEmpresa) "Tipo de sociedad (ej. SpA, Ltda.)" else "Apellido",
+                    etiqueta = if (esEmpresa) "Tipo de sociedad (ej. SpA, Ltda.)" else "Apellido (solo letras)",
                     valor = estado.apellido,
                     onCambio = { viewModel.cambiarCampo("apellido", it) },
-                    error = estado.errores["apellido"]
+                    error = estado.errores["apellido"],
+                    capitalizacion = KeyboardCapitalization.Words
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-                TituloSeccion("2. Contacto")
+                TituloSeccion("3. Contacto")
 
                 CampoRegistro(
-                    etiqueta = "Correo electrÃ³nico",
+                    etiqueta = "Correo electrónico (recibirá clave provisoria)",
                     valor = estado.correo,
                     onCambio = { viewModel.cambiarCampo("correo", it) },
                     error = estado.errores["correo"],
                     tipoTeclado = KeyboardType.Email
                 )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                if (esAsegurado) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-                TituloSeccion("3. Seguro y UbicaciÃ³n")
+                    TituloSeccion("4. Seguro y Ubicación")
 
-                SelectorDesplegable(
-                    etiqueta = "Aseguradora",
-                    seleccionado = estado.aseguradora,
-                    opciones = RegistroViewModel.ASEGURADORAS,
-                    onSeleccionar = { viewModel.cambiarCampo("aseguradora", it) },
-                    error = estado.errores["aseguradora"]
-                )
+                    SelectorDesplegable(
+                        etiqueta = "Aseguradora",
+                        seleccionado = estado.aseguradora,
+                        opciones = RegistroViewModel.ASEGURADORAS,
+                        onSeleccionar = { viewModel.cambiarCampo("aseguradora", it) },
+                        error = estado.errores["aseguradora"]
+                    )
 
-                SelectorDesplegable(
-                    etiqueta = "RegiÃ³n",
-                    seleccionado = estado.region,
-                    opciones = RegistroViewModel.REGIONES_CHILE,
-                    onSeleccionar = { viewModel.cambiarCampo("region", it) },
-                    error = estado.errores["region"]
-                )
+                    SelectorDesplegable(
+                        etiqueta = "Región",
+                        seleccionado = estado.region,
+                        opciones = RegistroViewModel.REGIONES_CHILE,
+                        onSeleccionar = { viewModel.cambiarCampo("region", it) },
+                        error = estado.errores["region"]
+                    )
 
-                CampoRegistro(
-                    etiqueta = "DirecciÃ³n (Calle y nÃºmero - opcional)",
-                    valor = estado.direccion,
-                    onCambio = { viewModel.cambiarCampo("direccion", it) },
-                    error = estado.errores["direccion"]
-                )
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                TituloSeccion("4. Seguridad")
-
-                CampoRegistro(
-                    etiqueta = "ContraseÃ±a",
-                    valor = estado.contrasena,
-                    onCambio = { viewModel.cambiarCampo("contrasena", it) },
-                    error = estado.errores["contrasena"],
-                    tipoTeclado = KeyboardType.Password,
-                    esPassword = true
-                )
-
-                CampoRegistro(
-                    etiqueta = "Confirmar contraseÃ±a",
-                    valor = estado.confirmacion,
-                    onCambio = { viewModel.cambiarCampo("confirmacion", it) },
-                    error = estado.errores["confirmacion"],
-                    tipoTeclado = KeyboardType.Password,
-                    esPassword = true
-                )
-
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = estado.aceptaTerminos,
-                            onCheckedChange = { viewModel.cambiarAceptacionTerminos(it) }
-                        )
-                        val textoTerminos = buildAnnotatedString {
-                            append("He leÃ­do y acepto los ")
-                            withStyle(
-                                style = SpanStyle(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    textDecoration = TextDecoration.Underline
-                                )
-                            ) {
-                                append("TÃ©rminos y Condiciones")
-                            }
-                            append(" de Servicios Corporativos Andes SpA.")
-                        }
-                        Text(
-                            text = textoTerminos,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { mostrarDialogoTerminos = true }
-                        )
-                    }
-
-                    estado.errores["terminos"]?.let { errorTerminos ->
-                        Text(
-                            text = errorTerminos,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(start = 12.dp, top = 2.dp)
-                        )
-                    }
+                    CampoRegistro(
+                        etiqueta = "Dirección (Calle y número - opcional)",
+                        valor = estado.direccion,
+                        onCambio = { viewModel.cambiarCampo("direccion", it) },
+                        error = estado.errores["direccion"]
+                    )
                 }
 
                 if (estado.errorGeneral != null) {
                     Text(
                         text = estado.errorGeneral!!,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
 
@@ -248,7 +216,9 @@ fun RegistroScreen(
 
                 Button(
                     onClick = { viewModel.registrar() },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
                     enabled = !estado.guardando
                 ) {
                     if (estado.guardando) {
@@ -257,101 +227,11 @@ fun RegistroScreen(
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("Crear cuenta")
+                        Text("Crear cuenta y enviar clave")
                     }
                 }
-
-                TextButton(
-                    onClick = { navController.popBackStack() },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Ya tengo cuenta")
-                }
             }
         }
-    }
-}
-
-@Composable
-private fun DialogoTerminosYCondiciones(
-    onDismiss: () -> Unit,
-    onAceptar: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "TÃ©rminos y Condiciones de Uso",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 380.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "SERVICIOS CORPORATIVOS ANDES SPA (ANDES BPO)",
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                ClausulaTerminos(
-                    titulo = "1. Objeto de la Plataforma",
-                    cuerpo = "Esta aplicaciÃ³n permite a asegurados (personas naturales y empresas) denunciar siniestros, adjuntar respaldos documentales y consultar en lÃ­nea el estado de sus procesos de liquidaciÃ³n en las Ã¡reas de VehÃ­culos, Hogar/Incendio y Salud/Vida."
-                )
-
-                ClausulaTerminos(
-                    titulo = "2. Veracidad de los Antecedentes",
-                    cuerpo = "El usuario declara bajo su responsabilidad que los datos proporcionados, pÃ³lizas y documentos adjuntos (fotografÃ­as, declaraciones, presupuestos, certificados o boletas) son autÃ©nticos y fidedignos. La entrega de informaciÃ³n falsa o adulterada facultarÃ¡ el rechazo del siniestro conforme al CÃ³digo de Comercio."
-                )
-
-                ClausulaTerminos(
-                    titulo = "3. Plazos Legales de LiquidaciÃ³n (D.S. NÂ° 1.055)",
-                    cuerpo = "La tramitaciÃ³n y liquidaciÃ³n de siniestros se rige por el Decreto Supremo NÂ° 1.055 del Ministerio de Hacienda. El plazo general de resoluciÃ³n es de 45 dÃ­as corridos desde la denuncia, pudiendo prorrogarse fundadamente por 90 o 180 dÃ­as en los casos calificados que autoriza la normativa vigente."
-                )
-
-                ClausulaTerminos(
-                    titulo = "4. Privacidad y ProtecciÃ³n de Datos (Ley NÂ° 19.628)",
-                    cuerpo = "Los datos personales, patrimoniales y mÃ©dicos ingresados serÃ¡n tratados con estricta confidencialidad de acuerdo con la Ley NÂ° 19.628 sobre ProtecciÃ³n de la Vida Privada, y se utilizarÃ¡n exclusivamente para gestionar la evaluaciÃ³n, liquidaciÃ³n y resoluciÃ³n del siniestro ante la compaÃ±Ã­a aseguradora y los liquidadores designados."
-                )
-
-                ClausulaTerminos(
-                    titulo = "5. Notificaciones ElectrÃ³nicas y Seguridad",
-                    cuerpo = "El asegurado acepta recibir notificaciones sobre solicitudes de documentos, asignaciones y resoluciones a travÃ©s de la aplicaciÃ³n y al correo electrÃ³nico registrado. Es deber del usuario custodiar la confidencialidad de su clave de acceso."
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = onAceptar) {
-                Text("Aceptar y continuar")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cerrar")
-            }
-        }
-    )
-}
-
-@Composable
-private fun ClausulaTerminos(titulo: String, cuerpo: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = titulo,
-            fontWeight = FontWeight.SemiBold,
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Text(
-            text = cuerpo,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -426,11 +306,8 @@ private fun CampoRegistro(
     error: String?,
     tipoTeclado: KeyboardType = KeyboardType.Text,
     capitalizacion: KeyboardCapitalization = KeyboardCapitalization.None,
-    esPassword: Boolean = false,
     transformacionVisual: VisualTransformation = VisualTransformation.None
 ) {
-    var passwordVisible by remember { mutableStateOf(false) }
-
     OutlinedTextField(
         value = valor,
         onValueChange = onCambio,
@@ -443,26 +320,10 @@ private fun CampoRegistro(
         } else {
             null
         },
-        trailingIcon = if (esPassword) {
-            {
-                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                    Icon(
-                        imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = if (passwordVisible) "Ocultar contraseÃ±a" else "Mostrar contraseÃ±a"
-                    )
-                }
-            }
-        } else {
-            null
-        },
         keyboardOptions = KeyboardOptions(
             keyboardType = tipoTeclado,
             capitalization = capitalizacion
         ),
-        visualTransformation = when {
-            esPassword && !passwordVisible -> PasswordVisualTransformation()
-            esPassword && passwordVisible -> VisualTransformation.None
-            else -> transformacionVisual
-        }
+        visualTransformation = transformacionVisual
     )
 }

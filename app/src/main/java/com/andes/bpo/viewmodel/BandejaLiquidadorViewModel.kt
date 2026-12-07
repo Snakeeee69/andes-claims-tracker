@@ -6,6 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.andes.bpo.data.local.AppDatabase
 import com.andes.bpo.data.local.entity.AvisoEntity
 import com.andes.bpo.data.local.entity.SiniestroEntity
+import com.andes.bpo.data.local.entity.UsuarioEntity
+import com.andes.bpo.data.remote.AceptarCasoRequest
+import com.andes.bpo.data.remote.CambiarEtapaRequest
+import com.andes.bpo.data.remote.CerrarLiquidacionRequest
+import com.andes.bpo.data.remote.RechazarCasoRequest
+import com.andes.bpo.data.remote.RetrofitClient
+import com.andes.bpo.data.remote.SiniestroRemoteDto
 import com.andes.bpo.utils.SesionUsuario
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,6 +64,100 @@ class BandejaLiquidadorViewModel(
         }
     }
 
+    private fun mapearEstadoRemoto(estado: String?): String {
+        return when (estado?.uppercase(Locale.ROOT)) {
+            "INGRESADO", "RECIBIDO" -> "Recibido"
+            "ASIGNADO", "EN_EVALUACION" -> "En evaluación"
+            "EN_LIQUIDACION", "EN_PROCESO" -> "En liquidación"
+            "CERRADO", "LIQUIDADO" -> "Cerrado"
+            else -> estado ?: "En evaluación"
+        }
+    }
+
+    private fun mapearSiniestroRemoto(
+        dto: SiniestroRemoteDto,
+        nombreLiquidador: String,
+        idLiquidadorLocal: Int,
+        usuarios: List<UsuarioEntity>
+    ): SiniestroEntity {
+        val asegurado = usuarios.firstOrNull { it.rut == dto.rutAsegurado }
+        val areaNombre = when (dto.idArea) {
+            1 -> "Vehículos"
+            2 -> "Hogar e Incendio"
+            3 -> "Salud y Vida"
+            else -> "General"
+        }
+        val estadoUpper = dto.estado.uppercase(Locale.ROOT)
+        val aceptado = when {
+            estadoUpper == "EN_LIQUIDACION" || estadoUpper == "EN_PROCESO" || estadoUpper == "CERRADO" -> true
+            else -> null
+        }
+
+        return SiniestroEntity(
+            idSiniestro = dto.idSiniestro?.toInt() ?: 0,
+            numero = dto.numeroSiniestro,
+            idAsegurado = asegurado?.idUsuario ?: 0,
+            companiaNombre = asegurado?.aseguradora ?: "Andes BPO",
+            numeroPoliza = dto.polizaNumero,
+            tipoSiniestroNombre = areaNombre,
+            modeloVehiculo = "",
+            fechaOcurrencia = dto.fechaOcurrencia ?: "",
+            fechaReporte = dto.fechaDenuncio?.take(10) ?: "",
+            comunaNombre = asegurado?.direccion ?: "Santiago",
+            descripcion = dto.descripcion,
+            etapaNombre = mapearEstadoRemoto(dto.estado),
+            liquidadorNombre = nombreLiquidador,
+            proximoPasoTexto = "Caso asignado a tu bandeja de liquidación",
+            idLiquidador = idLiquidadorLocal,
+            idArea = dto.idArea,
+            aceptadoPorLiquidador = aceptado
+        )
+    }
+
+    private suspend fun sincronizarCasosRemotos(
+        rutLiquidador: String,
+        nombreLiquidador: String,
+        idLiquidadorLocal: Int
+    ) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val respUsuarios = RetrofitClient.api.listarUsuarios()
+                val usuariosRemotos = if (respUsuarios.isSuccessful) {
+                    respUsuarios.body()?.map { RetrofitClient.sanitizarUsuario(it) }.orEmpty()
+                } else {
+                    usuarioDao.obtenerTodosLosUsuarios().first()
+                }
+
+                val respCasos = RetrofitClient.api.listarSiniestrosPorLiquidador(rutLiquidador)
+                if (respCasos.isSuccessful) {
+                    val mapeados = respCasos.body().orEmpty().map {
+                        mapearSiniestroRemoto(it, nombreLiquidador, idLiquidadorLocal, usuariosRemotos)
+                    }
+                    if (mapeados.isNotEmpty()) {
+                        dao.insertSiniestrosIniciales(mapeados)
+                    }
+                }
+
+                val respAvisos = RetrofitClient.api.listarNotificacionesUsuario(rutLiquidador)
+                if (respAvisos.isSuccessful) {
+                    respAvisos.body().orEmpty().forEach { notif ->
+                        dao.insertAviso(
+                            AvisoEntity(
+                                idAviso = notif.idNotificacion?.toInt() ?: 0,
+                                fechaHora = notif.fechaCreacion?.replace("T", " ")?.take(16) ?: "",
+                                mensaje = notif.mensaje,
+                                leido = notif.leida,
+                                idUsuario = idLiquidadorLocal,
+                                requiereAccion = !notif.leida,
+                                estadoAviso = if (notif.leida) "LEIDO" else "PENDIENTE"
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun cargarCasosAsignados() {
         cargaJob?.cancel()
 
@@ -71,6 +173,11 @@ class BandejaLiquidadorViewModel(
             }
 
             val idLiquidadorLocal = resolverIdLiquidador(usuario.rut, usuario.idUsuario)
+            val nombreCompleto = "${usuario.nombre} ${usuario.apellido}".trim()
+
+            launch {
+                sincronizarCasosRemotos(usuario.rut, nombreCompleto, idLiquidadorLocal)
+            }
 
             launch {
                 dao.getAvisosPorUsuario(idLiquidadorLocal).collectLatest { listaAvisos ->
@@ -83,7 +190,7 @@ class BandejaLiquidadorViewModel(
                     _uiState.update {
                         it.copy(
                             cargando = false,
-                            nombreLiquidador = "${usuario.nombre} ${usuario.apellido}".trim(),
+                            nombreLiquidador = nombreCompleto,
                             especialidad = usuario.equipo ?: "GENERAL",
                             casos = lista,
                             error = null
@@ -92,7 +199,7 @@ class BandejaLiquidadorViewModel(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _uiState.update {
                     it.copy(cargando = false, error = "No se pudieron cargar los casos asignados")
                 }
@@ -102,6 +209,7 @@ class BandejaLiquidadorViewModel(
 
     fun marcarAvisoLeido(idAviso: Int) {
         viewModelScope.launch(Dispatchers.IO) {
+            runCatching { RetrofitClient.api.marcarNotificacionLeida(idAviso.toLong()) }
             dao.actualizarEstadoAviso(idAviso, "LEIDO")
         }
     }
@@ -115,9 +223,20 @@ class BandejaLiquidadorViewModel(
                 val fecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
                 val idLiquidadorLocal = resolverIdLiquidador(usuario.rut, usuario.idUsuario)
                 withContext(Dispatchers.IO) {
+                    val resp = RetrofitClient.api.aceptarCasoLiquidacion(
+                        idSiniestro.toLong(),
+                        AceptarCasoRequest(rutLiquidador = usuario.rut)
+                    )
+                    if (!resp.isSuccessful) {
+                        val msg = RetrofitClient.extraerMensajeError(
+                            resp.errorBody()?.string(),
+                            "Error al aceptar caso en servidor (${resp.code()})"
+                        )
+                        throw IllegalStateException(msg)
+                    }
                     dao.aceptarCasoLiquidador(idSiniestro, idLiquidadorLocal, fecha)
                 }
-                _uiState.update { it.copy(mensaje = "Caso aceptado. Inicia la liquidaciÃ³n (D.S. NÂ° 1.055)") }
+                _uiState.update { it.copy(mensaje = "Caso aceptado. Inicia la liquidación (D.S. N° 1.055)") }
             } catch (e: Exception) {
                 _uiState.update { it.copy(mensaje = e.message ?: "No se pudo aceptar el caso") }
             }
@@ -128,9 +247,9 @@ class BandejaLiquidadorViewModel(
         val usuario = SesionUsuario.obtenerSesion()
         if (usuario?.rol?.startsWith("LIQUIDADOR") != true) return
 
-        val motivoCompleto = "$motivo:${detalle.trim()}"
+        val motivoCompleto = "$motivo: ${detalle.trim()}"
         if (detalle.trim().length < 10) {
-            _uiState.update { it.copy(mensaje = "Explica el motivo (mÃ­n. 10 caracteres)") }
+            _uiState.update { it.copy(mensaje = "Explica el motivo (mín. 10 caracteres)") }
             return
         }
 
@@ -139,6 +258,20 @@ class BandejaLiquidadorViewModel(
                 val fecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
                 val idLiquidadorLocal = resolverIdLiquidador(usuario.rut, usuario.idUsuario)
                 withContext(Dispatchers.IO) {
+                    val resp = RetrofitClient.api.rechazarCasoLiquidacion(
+                        idSiniestro.toLong(),
+                        RechazarCasoRequest(
+                            rutLiquidador = usuario.rut,
+                            motivoRechazo = motivoCompleto
+                        )
+                    )
+                    if (!resp.isSuccessful) {
+                        val msg = RetrofitClient.extraerMensajeError(
+                            resp.errorBody()?.string(),
+                            "Error al derivar caso (${resp.code()})"
+                        )
+                        throw IllegalStateException(msg)
+                    }
                     val respaldo = usuarioDao.obtenerLiquidadorRespaldo(usuario.equipo ?: "VEHICULOS")
                     dao.rechazarYDerivarALiquidador2(
                         idSiniestro = idSiniestro,
@@ -150,7 +283,7 @@ class BandejaLiquidadorViewModel(
                     )
                 }
                 _uiState.update {
-                    it.copy(mensaje = "Expediente rechazado y derivado para reasignaciÃ³n")
+                    it.copy(mensaje = "Expediente rechazado y derivado para reasignación")
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(mensaje = e.message ?: "No se pudo derivar el caso") }
@@ -178,11 +311,11 @@ class BandejaLiquidadorViewModel(
                     dao.registrarGestionLiquidador(idSiniestro, idLiquidadorLocal, texto, fecha, visibleAsegurado)
                 }
                 _uiState.update {
-                    it.copy(guardandoGestion = false, mensaje = "GestiÃ³n registrada correctamente", errorGestion = null)
+                    it.copy(guardandoGestion = false, mensaje = "Gestión registrada correctamente", errorGestion = null)
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(guardandoGestion = false, errorGestion = e.message ?: "No se pudo guardar la gestiÃ³n")
+                    it.copy(guardandoGestion = false, errorGestion = e.message ?: "No se pudo guardar la gestión")
                 }
             }
         }
@@ -199,10 +332,21 @@ class BandejaLiquidadorViewModel(
                 val fecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
                 val idLiquidadorLocal = resolverIdLiquidador(usuario.rut, usuario.idUsuario)
                 withContext(Dispatchers.IO) {
+                    val resp = RetrofitClient.api.cambiarEtapaLiquidacion(
+                        idSiniestro.toLong(),
+                        CambiarEtapaRequest(etapa = "EN_LIQUIDACION")
+                    )
+                    if (!resp.isSuccessful) {
+                        val msg = RetrofitClient.extraerMensajeError(
+                            resp.errorBody()?.string(),
+                            "Error al avanzar etapa (${resp.code()})"
+                        )
+                        throw IllegalStateException(msg)
+                    }
                     dao.avanzarALiquidacion(idSiniestro, idLiquidadorLocal, fecha)
                 }
                 _uiState.update {
-                    it.copy(avanzandoEtapa = false, mensaje = "El siniestro pasÃ³ a En liquidaciÃ³n")
+                    it.copy(avanzandoEtapa = false, mensaje = "El siniestro pasó a En liquidación")
                 }
             } catch (e: Exception) {
                 _uiState.update {
@@ -223,6 +367,21 @@ class BandejaLiquidadorViewModel(
                 val fecha = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
                 val idLiquidadorLocal = resolverIdLiquidador(usuario.rut, usuario.idUsuario)
                 withContext(Dispatchers.IO) {
+                    val resp = RetrofitClient.api.cerrarLiquidacion(
+                        idSiniestro.toLong(),
+                        CerrarLiquidacionRequest(
+                            rutLiquidador = usuario.rut,
+                            montoIndemnizacion = 0.0,
+                            informeLiquidacion = "$resultado: $mensajeCierre"
+                        )
+                    )
+                    if (!resp.isSuccessful) {
+                        val msg = RetrofitClient.extraerMensajeError(
+                            resp.errorBody()?.string(),
+                            "Error al cerrar siniestro (${resp.code()})"
+                        )
+                        throw IllegalStateException(msg)
+                    }
                     dao.cerrarSiniestroConHistorial(idSiniestro, idLiquidadorLocal, resultado, mensajeCierre, fecha)
                 }
                 _uiState.update {

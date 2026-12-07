@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
@@ -87,6 +88,8 @@ fun NuevoSiniestroScreen(
     var solicitudAdjunto by remember { mutableStateOf<SolicitudAdjuntoActivo?>(null) }
     var adjuntoAEliminar by remember { mutableStateOf<AdjuntoBorradorItem?>(null) }
     var fotoPantallaCompleta by remember { mutableStateOf<AdjuntoBorradorItem?>(null) }
+    var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var tempCameraFile by remember { mutableStateOf<File?>(null) }
 
     val areaActual = areas.firstOrNull { it.idArea == uiState.idArea }
     val listaPolizasArea = remember(areaActual) { viewModel.obtenerPolizasPorArea(areaActual) }
@@ -94,21 +97,27 @@ fun NuevoSiniestroScreen(
     val listaComunasRegion = remember(uiState.region) { viewModel.obtenerComunasPorRegion(uiState.region) }
 
     val launcherCamara = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicturePreview()
-    ) { bitmap ->
-        val destino = solicitudAdjunto ?: return@rememberLauncherForActivityResult
-        if (bitmap != null) {
-            viewModel.procesarBitmapCamara(bitmap, destino.tipoDocumento, destino.esPoliza)
-                .onFailure { e -> viewModel.setErrorDocumento(destino.esPoliza, e.message) }
+        ActivityResultContracts.TakePicture()
+    ) { ok ->
+        val destino = solicitudAdjunto
+        solicitudAdjunto = null
+        if (ok && destino != null) {
+            tempCameraUri?.let { uri ->
+                viewModel.procesarUriAdjunto(uri, destino.tipoDocumento, destino.esPoliza)
+                    .onFailure { e -> viewModel.setErrorDocumento(destino.esPoliza, e.message) }
+            }
+        } else {
+            tempCameraFile?.delete()
         }
     }
 
     val launcherGaleria = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-        val destino = solicitudAdjunto ?: return@rememberLauncherForActivityResult
-        uri?.let {
-            viewModel.procesarUriAdjunto(it, destino.tipoDocumento, destino.esPoliza)
+        val destino = solicitudAdjunto
+        solicitudAdjunto = null
+        if (uri != null && destino != null) {
+            viewModel.procesarUriAdjunto(uri, destino.tipoDocumento, destino.esPoliza)
                 .onFailure { e -> viewModel.setErrorDocumento(destino.esPoliza, e.message) }
         }
     }
@@ -116,10 +125,28 @@ fun NuevoSiniestroScreen(
     val launcherArchivos = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        val destino = solicitudAdjunto ?: return@rememberLauncherForActivityResult
-        uri?.let {
-            viewModel.procesarUriAdjunto(it, destino.tipoDocumento, destino.esPoliza)
+        val destino = solicitudAdjunto
+        solicitudAdjunto = null
+        if (uri != null && destino != null) {
+            viewModel.procesarUriAdjunto(uri, destino.tipoDocumento, destino.esPoliza)
                 .onFailure { e -> viewModel.setErrorDocumento(destino.esPoliza, e.message) }
+        }
+    }
+
+    fun lanzarCamaraSegura() {
+        try {
+            val archivo = File.createTempFile("sin_foto_", ".jpg", context.externalCacheDir ?: context.cacheDir)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                archivo
+            )
+            tempCameraFile = archivo
+            tempCameraUri = uri
+            launcherCamara.launch(uri)
+        } catch (e: Exception) {
+            solicitudAdjunto = null
+            Toast.makeText(context, "No se pudo abrir la cámara: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -127,9 +154,10 @@ fun NuevoSiniestroScreen(
         ActivityResultContracts.RequestPermission()
     ) { concedido ->
         if (concedido) {
-            launcherCamara.launch(null)
+            lanzarCamaraSegura()
         } else {
-            Toast.makeText(context, "Se requiere permiso de CÃ¡mara para tomar fotografÃ­as", Toast.LENGTH_SHORT).show()
+            solicitudAdjunto = null
+            Toast.makeText(context, "Se requiere permiso de Cámara para tomar fotografías", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -139,14 +167,15 @@ fun NuevoSiniestroScreen(
         if (concedido) {
             launcherGaleria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         } else {
-            Toast.makeText(context, "Se requiere permiso de GalerÃ­a para seleccionar fotos", Toast.LENGTH_SHORT).show()
+            solicitudAdjunto = null
+            Toast.makeText(context, "Se requiere permiso de Galería para seleccionar fotos", Toast.LENGTH_SHORT).show()
         }
     }
 
     fun abrirCamaraConPermiso() {
         val permiso = Manifest.permission.CAMERA
         if (ContextCompat.checkSelfPermission(context, permiso) == PackageManager.PERMISSION_GRANTED) {
-            launcherCamara.launch(null)
+            lanzarCamaraSegura()
         } else {
             permisoCamaraLauncher.launch(permiso)
         }
@@ -177,7 +206,7 @@ fun NuevoSiniestroScreen(
                     ) {
                         Icon(Icons.Default.CameraAlt, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Tomar Foto con CÃ¡mara")
+                        Text("Tomar Foto con Cámara")
                     }
                     OutlinedButton(
                         onClick = { abrirGaleriaConPermiso() },
@@ -185,7 +214,7 @@ fun NuevoSiniestroScreen(
                     ) {
                         Icon(Icons.Default.PhotoLibrary, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Elegir Foto de GalerÃ­a")
+                        Text("Elegir Foto de Galería")
                     }
                     OutlinedButton(
                         onClick = {
@@ -241,7 +270,7 @@ fun NuevoSiniestroScreen(
         AlertDialog(
             onDismissRequest = { adjuntoAEliminar = null },
             title = { Text("Eliminar archivo adjunto") },
-            text = { Text("Â¿Deseas eliminar '${item.nombreArchivo}' de este siniestro?") },
+            text = { Text("¿Deseas eliminar '${item.nombreArchivo}' de este siniestro?") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.eliminarAdjunto(item)
@@ -325,8 +354,8 @@ fun NuevoSiniestroScreen(
                     value = areaActual?.nombre ?: "",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Ãrea del Siniestro *") },
-                    placeholder = { Text("VehÃ­culos, Hogar o Salud") },
+                    label = { Text("Área del Siniestro *") },
+                    placeholder = { Text("Vehículos, Hogar o Salud") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuAreasExpandido) },
                     isError = uiState.errArea != null,
                     supportingText = { uiState.errArea?.let { Text(it) } },
@@ -358,7 +387,7 @@ fun NuevoSiniestroScreen(
                     readOnly = true,
                     enabled = uiState.idArea != null,
                     label = { Text("Tipo de Siniestro / Problema *") },
-                    placeholder = { Text(if (uiState.idArea == null) "Primero selecciona un Ã¡rea" else "Selecciona el tipo de problema") },
+                    placeholder = { Text(if (uiState.idArea == null) "Primero selecciona un área" else "Selecciona el tipo de problema") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuTipoExpandido) },
                     isError = uiState.errTipo != null,
                     supportingText = { uiState.errTipo?.let { Text(it) } },
@@ -414,8 +443,8 @@ fun NuevoSiniestroScreen(
                     value = uiState.region,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("RegiÃ³n del Siniestro *") },
-                    placeholder = { Text("Selecciona la regiÃ³n") },
+                    label = { Text("Región del Siniestro *") },
+                    placeholder = { Text("Selecciona la región") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuRegionExpandido) },
                     isError = uiState.errRegion != null,
                     supportingText = { uiState.errRegion?.let { Text(it) } },
@@ -447,7 +476,7 @@ fun NuevoSiniestroScreen(
                     readOnly = true,
                     enabled = uiState.region.isNotBlank(),
                     label = { Text("Comuna del Siniestro *") },
-                    placeholder = { Text(if (uiState.region.isBlank()) "Primero selecciona una regiÃ³n" else "Selecciona la comuna") },
+                    placeholder = { Text(if (uiState.region.isBlank()) "Primero selecciona una región" else "Selecciona la comuna") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuComunaExpandido) },
                     isError = uiState.errComuna != null,
                     supportingText = { uiState.errComuna?.let { Text(it) } },
@@ -478,11 +507,13 @@ fun NuevoSiniestroScreen(
                     OutlinedTextField(
                         value = uiState.patente,
                         onValueChange = { viewModel.onPatenteChange(it) },
-                        label = { Text("Patente") },
+                        label = { Text("Patente *") },
                         placeholder = { Text("ABCD12") },
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Characters
                         ),
+                        isError = uiState.errPatente != null,
+                        supportingText = { uiState.errPatente?.let { Text(it) } },
                         modifier = Modifier.weight(0.38f),
                         singleLine = true
                     )
@@ -490,8 +521,10 @@ fun NuevoSiniestroScreen(
                     OutlinedTextField(
                         value = uiState.modeloVehiculo,
                         onValueChange = { viewModel.onModeloVehiculoChange(it) },
-                        label = { Text("Modelo del VehÃ­culo") },
+                        label = { Text("Modelo del Vehículo *") },
                         placeholder = { Text("Ej: Toyota Yaris") },
+                        isError = uiState.errModeloVehiculo != null,
+                        supportingText = { uiState.errModeloVehiculo?.let { Text(it) } },
                         modifier = Modifier.weight(0.62f),
                         singleLine = true
                     )
@@ -503,12 +536,14 @@ fun NuevoSiniestroScreen(
                     label = {
                         Text(
                             when (uiState.idArea) {
-                                2 -> "DirecciÃ³n del Inmueble"
-                                3 -> "Nombre del Paciente / Beneficiario"
-                                else -> "Bien o Persona Asegurada"
+                                2 -> "Dirección del Inmueble *"
+                                3 -> "Nombre del Paciente / Beneficiario *"
+                                else -> "Bien o Persona Asegurada *"
                             }
                         )
                     },
+                    isError = uiState.errDetalleBien != null,
+                    supportingText = { uiState.errDetalleBien?.let { Text(it) } },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -517,7 +552,7 @@ fun NuevoSiniestroScreen(
             OutlinedTextField(
                 value = uiState.descripcion,
                 onValueChange = { viewModel.onDescripcionChange(it) },
-                label = { Text("DescripciÃ³n de los hechos *") },
+                label = { Text("Descripción de los hechos *") },
                 isError = uiState.errDescripcion != null,
                 supportingText = { uiState.errDescripcion?.let { Text(it) } },
                 modifier = Modifier.fillMaxWidth(),
@@ -526,7 +561,7 @@ fun NuevoSiniestroScreen(
 
             HorizontalDivider()
 
-            Text("2. PÃ³liza de Respaldo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colorAndes)
+            Text("2. Póliza de Respaldo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colorAndes)
 
             ExposedDropdownMenuBox(
                 expanded = menuPolizasExpandido,
@@ -537,8 +572,8 @@ fun NuevoSiniestroScreen(
                     onValueChange = {},
                     readOnly = true,
                     enabled = uiState.idArea != null,
-                    label = { Text("Tipo de PÃ³liza *") },
-                    placeholder = { Text(if (uiState.idArea == null) "Primero selecciona un Ã¡rea" else "Selecciona la pÃ³liza contratada") },
+                    label = { Text("Tipo de Póliza *") },
+                    placeholder = { Text(if (uiState.idArea == null) "Primero selecciona un área" else "Selecciona la póliza contratada") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuPolizasExpandido) },
                     isError = uiState.errPoliza != null,
                     supportingText = { uiState.errPoliza?.let { Text(it) } },
@@ -563,7 +598,7 @@ fun NuevoSiniestroScreen(
             OutlinedTextField(
                 value = uiState.numeroPoliza,
                 onValueChange = { viewModel.onNumeroPolizaChange(it) },
-                label = { Text("NÃºmero de PÃ³liza *") },
+                label = { Text("Número de Póliza *") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = uiState.errNumPoliza != null,
                 supportingText = { uiState.errNumPoliza?.let { Text(it) } },
@@ -578,7 +613,7 @@ fun NuevoSiniestroScreen(
                 OutlinedTextField(
                     value = uiState.compania,
                     onValueChange = { viewModel.onCompaniaChange(it) },
-                    label = { Text("CompaÃ±Ã­a Aseguradora *") },
+                    label = { Text("Compañía Aseguradora *") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = menuCompaniaExpandido) },
                     isError = uiState.errCompania != null,
                     supportingText = { uiState.errCompania?.let { Text(it) } },
@@ -603,7 +638,7 @@ fun NuevoSiniestroScreen(
 
             OutlinedButton(
                 onClick = {
-                    solicitudAdjunto = SolicitudAdjuntoActivo("PÃ³liza de Seguro", esPoliza = true)
+                    solicitudAdjunto = SolicitudAdjuntoActivo("Póliza de Seguro", esPoliza = true)
                 },
                 modifier = Modifier.fillMaxWidth(),
                 border = BorderStroke(
@@ -613,7 +648,7 @@ fun NuevoSiniestroScreen(
             ) {
                 Icon(Icons.Default.AttachFile, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (polizaAdjunta == null) "Adjuntar Documento de PÃ³liza (PDF o Foto) *" else "Cambiar Documento de PÃ³liza")
+                Text(if (polizaAdjunta == null) "Adjuntar Documento de Póliza (PDF o Foto) *" else "Cambiar Documento de Póliza")
             }
 
             uiState.errPolizaDoc?.let {
@@ -634,7 +669,7 @@ fun NuevoSiniestroScreen(
 
             if (requisitos.isEmpty()) {
                 Text(
-                    "Selecciona un Ã¡rea para cargar los documentos requeridos.",
+                    "Selecciona un área para cargar los documentos requeridos.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -697,7 +732,7 @@ fun NuevoSiniestroScreen(
                 onClick = {
                     viewModel.guardarSiniestroCompleto(
                         onExito = {
-                            Toast.makeText(context, "Siniestro ingresado con Ã©xito", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "Siniestro ingresado con éxito", Toast.LENGTH_LONG).show()
                             navController.popBackStack()
                         },
                         onError = { msg ->

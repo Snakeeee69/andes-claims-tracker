@@ -2,8 +2,8 @@
 
 enum class EstadoSiniestro(val descripcion: String) {
     RECIBIDO("Recibido"),
-    EN_EVALUACION("En evaluaciÃ³n"),
-    EN_LIQUIDACION("En liquidaciÃ³n"),
+    EN_EVALUACION("En evaluación"),
+    EN_LIQUIDACION("En liquidación"),
     CERRADO("Cerrado")
 }
 

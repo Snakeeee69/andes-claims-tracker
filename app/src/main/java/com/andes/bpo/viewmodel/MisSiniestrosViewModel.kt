@@ -58,7 +58,7 @@ class MisSiniestrosViewModel(
             if (usuario == null) {
                 _uiState.value = MisSiniestrosUiState(
                     cargando = false,
-                    error = "Debes iniciar sesiÃ³n nuevamente"
+                    error = "Debes iniciar sesión nuevamente"
                 )
                 return@launch
             }

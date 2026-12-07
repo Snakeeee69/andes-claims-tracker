@@ -58,7 +58,7 @@ class HistorialViewModel(
                 if (usuario == null) {
                     _uiState.value = HistorialUiState(
                         cargando = false,
-                        error = "Debes iniciar sesiÃ³n"
+                        error = "Debes iniciar sesión"
                     )
                     return@launch
                 }

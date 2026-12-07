@@ -14,7 +14,7 @@ class RecuperacionViewModelTest {
             nuevaClave = "ClaveNueva123",
             confirmarClave = "ClaveNueva123"
         )
-        assertEquals("Ingresa un RUT vÃ¡lido, como en el inicio de sesiÃ³n", error)
+        assertEquals("Ingresa un RUT válido, como en el inicio de sesión", error)
     }
 
     @Test
@@ -25,7 +25,7 @@ class RecuperacionViewModelTest {
             nuevaClave = "ClaveNueva123",
             confirmarClave = "ClaveNueva123"
         )
-        assertEquals("Ingresa tu cÃ³digo de recuperaciÃ³n", error)
+        assertEquals("Ingresa tu código de recuperación", error)
     }
 
     @Test
@@ -36,7 +36,7 @@ class RecuperacionViewModelTest {
             nuevaClave = "Abc1",
             confirmarClave = "Abc1"
         )
-        assertEquals("La contraseÃ±a debe tener entre 8 y 72 caracteres", error)
+        assertEquals("La contraseña debe tener entre 8 y 72 caracteres", error)
     }
 
     @Test
@@ -47,7 +47,7 @@ class RecuperacionViewModelTest {
             nuevaClave = "SoloLetras",
             confirmarClave = "SoloLetras"
         )
-        assertEquals("La contraseÃ±a debe contener letras y nÃºmeros", error)
+        assertEquals("La contraseña debe contener letras y números", error)
     }
 
     @Test
@@ -58,7 +58,7 @@ class RecuperacionViewModelTest {
             nuevaClave = "ClaveNueva123",
             confirmarClave = "OtraClave123"
         )
-        assertEquals("Las contraseÃ±as no coinciden", error)
+        assertEquals("Las contraseñas no coinciden", error)
     }
 
     @Test

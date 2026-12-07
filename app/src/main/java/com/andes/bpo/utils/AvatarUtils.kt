@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.andes.bpo.data.remote.RetrofitClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -104,6 +106,7 @@ fun AvatarUsuario(
     rut: String,
     iniciales: String,
     modifier: Modifier = Modifier,
+    urlRemota: String? = null,
     size: Dp = 34.dp,
     fontSize: TextUnit = 12.sp,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
@@ -117,38 +120,53 @@ fun AvatarUsuario(
         AvatarManager.cargarAvatar(context, rut)
     }
 
+    val urlFinal = remember(rut, urlRemota, version) {
+        urlRemota ?: RetrofitClient.urlCompleta("api/usuarios/foto/$rut")
+    }
+
     Surface(
         modifier = modifier.size(size),
         shape = CircleShape,
         color = containerColor,
         border = border
     ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = "Foto de perfil",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                if (iniciales.isNotBlank()) {
-                    Text(
-                        text = iniciales,
-                        fontSize = fontSize,
-                        fontWeight = FontWeight.Bold,
-                        color = contentColor
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = "Perfil de usuario",
-                        tint = contentColor,
-                        modifier = Modifier.size(size * 0.55f)
-                    )
+        when {
+            bitmap != null -> {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = "Foto de perfil",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            !urlFinal.isNullOrBlank() -> {
+                AsyncImage(
+                    model = urlFinal,
+                    contentDescription = "Foto de perfil",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            else -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (iniciales.isNotBlank()) {
+                        Text(
+                            text = iniciales,
+                            fontSize = fontSize,
+                            fontWeight = FontWeight.Bold,
+                            color = contentColor
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "Perfil de usuario",
+                            tint = contentColor,
+                            modifier = Modifier.size(size * 0.55f)
+                        )
+                    }
                 }
             }
         }

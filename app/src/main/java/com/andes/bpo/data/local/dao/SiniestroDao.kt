@@ -7,6 +7,7 @@ import com.andes.bpo.data.local.entity.GestionEntity
 import com.andes.bpo.data.local.entity.SiniestroEntity
 import com.andes.bpo.data.local.entity.UsuarioEntity
 import kotlinx.coroutines.flow.Flow
+import java.util.Locale
 
 @Dao
 interface SiniestroDao {
@@ -25,6 +26,9 @@ interface SiniestroDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSiniestrosIniciales(siniestros: List<SiniestroEntity>)
+
+    @Query("DELETE FROM siniestros WHERE idSiniestro >= 9000")
+    suspend fun limpiarSiniestrosSeed()
 
     @Update
     suspend fun actualizarSiniestro(siniestro: SiniestroEntity)
@@ -62,7 +66,7 @@ interface SiniestroDao {
     @Query("UPDATE avisos SET leido = 1, estadoAviso = :nuevoEstado WHERE idAviso = :idAviso")
     suspend fun actualizarEstadoAviso(idAviso: Int, nuevoEstado: String)
 
-    @Query("SELECT * FROM usuarios WHERE rol IN ('ANALISTA', 'ADMINISTRADOR')")
+    @Query("SELECT * FROM usuarios WHERE rol LIKE 'ANALISTA%' OR rol LIKE 'ADMIN%'")
     suspend fun obtenerAnalistasYAdmins(): List<UsuarioEntity>
 
     @Query("SELECT * FROM siniestros WHERE idSiniestro = :id LIMIT 1")
@@ -104,7 +108,7 @@ interface SiniestroDao {
         val liquidador = obtenerUsuarioParaAsignacion(idLiquidador)
             ?: error("Liquidador no encontrado")
 
-        check(liquidador.rol.startsWith("LIQUIDADOR")) {
+        check(liquidador.rol.uppercase(Locale.ROOT).startsWith("LIQUIDADOR")) {
             "No tienes permisos para cambiar etapas"
         }
 
@@ -112,11 +116,11 @@ interface SiniestroDao {
             ?: error("Siniestro no encontrado")
 
         check(siniestro.idLiquidador == idLiquidador) {
-            "Este siniestro no estÃ¡ asignado a ti"
+            "Este siniestro no está asignado a ti"
         }
 
-        check(siniestro.etapaNombre == "En evaluaciÃ³n") {
-            "El siniestro debe estar en evaluaciÃ³n"
+        check(siniestro.etapaNombre == "En evaluación") {
+            "El siniestro debe estar en evaluación"
         }
 
         val pendientes = contarDocumentosPendientes(idSiniestro)
@@ -127,9 +131,9 @@ interface SiniestroDao {
 
         val filas = actualizarEtapa(
             id = idSiniestro,
-            etapaAnterior = "En evaluaciÃ³n",
-            nuevaEtapa = "En liquidaciÃ³n",
-            proximoPaso = "Estamos determinando la resoluciÃ³n con tu compaÃ±Ã­a de seguros.",
+            etapaAnterior = "En evaluación",
+            nuevaEtapa = "En liquidación",
+            proximoPaso = "Estamos determinando la resolución con tu compañía de seguros.",
             resultado = null
         )
 
@@ -145,7 +149,7 @@ interface SiniestroDao {
             GestionEntity(
                 idSiniestro = idSiniestro,
                 fechaHora = fechaHora,
-                descripcion = "Tu siniestro pasÃ³ a En liquidaciÃ³n. Estamos revisando la resoluciÃ³n del caso.",
+                descripcion = "Tu siniestro pasó a En liquidación. Estamos revisando la resolución del caso.",
                 responsable = responsable,
                 visibleAsegurado = true
             )
@@ -154,7 +158,7 @@ interface SiniestroDao {
         insertAviso(
             AvisoEntity(
                 fechaHora = fechaHora,
-                mensaje = "Tu siniestro ${siniestro.numero} avanzÃ³ a etapa En liquidaciÃ³n.",
+                mensaje = "Tu siniestro ${siniestro.numero} avanzó a etapa En liquidación.",
                 leido = false,
                 idUsuario = siniestro.idAsegurado,
                 requiereAccion = false,
@@ -181,10 +185,10 @@ interface SiniestroDao {
         UPDATE siniestros
         SET idLiquidador = :idLiquidador,
             liquidadorNombre = :nombreLiquidador,
-            etapaNombre = 'En evaluaciÃ³n',
+            etapaNombre = 'En evaluación',
             aceptadoPorLiquidador = NULL,
             motivoRechazoLiquidador = NULL,
-            proximoPasoTexto = 'Un liquidador estÃ¡ revisando tu caso.'
+            proximoPasoTexto = 'Un liquidador está revisando tu caso.'
         WHERE idSiniestro = :idSiniestro
         """
     )
@@ -204,14 +208,15 @@ interface SiniestroDao {
         val analista = obtenerUsuarioParaAsignacion(idAnalista)
             ?: error("Analista no encontrado")
 
-        check(analista.rol == "ANALISTA" || analista.rol == "ADMINISTRADOR") {
+        val rolAnalista = analista.rol.trim().uppercase(Locale.ROOT)
+        check(rolAnalista.startsWith("ANALISTA") || rolAnalista.startsWith("ADMIN")) {
             "No tienes permiso para asignar siniestros"
         }
 
         val liquidador = obtenerUsuarioParaAsignacion(idLiquidador)
             ?: error("Liquidador no encontrado")
 
-        check(liquidador.rol.startsWith("LIQUIDADOR")) {
+        check(liquidador.rol.trim().uppercase(Locale.ROOT).startsWith("LIQUIDADOR")) {
             "El usuario seleccionado no es liquidador"
         }
 
@@ -222,9 +227,9 @@ interface SiniestroDao {
 
         val equipoNecesario = when {
             siniestro.idArea == 1 ||
-                    tipo.startsWith("VehÃ­culo", ignoreCase = true) ||
+                    tipo.startsWith("Vehículo", ignoreCase = true) ||
                     tipo.startsWith("Vehiculo", ignoreCase = true) ||
-                    tipo.equals("ColisiÃ³n", ignoreCase = true) ||
+                    tipo.equals("Colisión", ignoreCase = true) ||
                     tipo.equals("Choque", ignoreCase = true) -> "VEHICULOS"
             siniestro.idArea == 2 ||
                     tipo.startsWith("Hogar", ignoreCase = true) ||
@@ -232,22 +237,22 @@ interface SiniestroDao {
             siniestro.idArea == 3 ||
                     tipo.startsWith("Salud", ignoreCase = true) ||
                     tipo.startsWith("Vida", ignoreCase = true) -> "SALUD"
-            else -> error("No se puede determinar el equipo de este siniestro")
+            else -> "VEHICULOS"
         }
 
-        check(liquidador.equipo == equipoNecesario) {
+        check(liquidador.equipo == null || liquidador.equipo.equals(equipoNecesario, ignoreCase = true)) {
             "El liquidador pertenece a otro equipo"
         }
 
         val equipoVisible = when (equipoNecesario) {
-            "VEHICULOS" -> "VehÃ­culos"
+            "VEHICULOS" -> "Vehículos"
             "HOGAR" -> "Hogar"
             else -> "Salud"
         }
 
         val nombrePublico = liquidador.nombre.trim().substringBefore(" ")
         val inicialApellido = liquidador.apellido.trim().firstOrNull()?.let { "$it." }.orEmpty()
-        val nombreAsignado = "$nombrePublico $inicialApellido â€“ Equipo $equipoVisible"
+        val nombreAsignado = "$nombrePublico $inicialApellido – Equipo $equipoVisible"
 
         val filas = actualizarAsignacion(
             idSiniestro = idSiniestro,
@@ -256,14 +261,14 @@ interface SiniestroDao {
         )
 
         check(filas == 1) {
-            "No se pudo realizar la asignaciÃ³n"
+            "No se pudo realizar la asignación"
         }
 
         insertGestion(
             GestionEntity(
                 idSiniestro = idSiniestro,
                 fechaHora = fechaHora,
-                descripcion = "Tu caso fue asignado a $nombreAsignado. Ahora estÃ¡ en evaluaciÃ³n.",
+                descripcion = "Tu caso fue asignado a $nombreAsignado. Ahora está en evaluación.",
                 responsable = analista.nombre,
                 visibleAsegurado = true
             )
@@ -272,7 +277,7 @@ interface SiniestroDao {
         insertAviso(
             AvisoEntity(
                 fechaHora = fechaHora,
-                mensaje = "Nuevo caso asignado: ${siniestro.numero} (${siniestro.tipoSiniestroNombre}). Tienes 2 dÃ­as hÃ¡biles para aceptar o rechazar.",
+                mensaje = "Nuevo caso asignado: ${siniestro.numero} (${siniestro.tipoSiniestroNombre}). Tienes 2 días hábiles para aceptar o rechazar.",
                 leido = false,
                 idUsuario = idLiquidador,
                 requiereAccion = true,
@@ -314,7 +319,7 @@ interface SiniestroDao {
         val liquidador = obtenerUsuarioParaAsignacion(idLiquidador)
             ?: error("Liquidador no encontrado")
 
-        check(liquidador.rol.startsWith("LIQUIDADOR")) {
+        check(liquidador.rol.uppercase(Locale.ROOT).startsWith("LIQUIDADOR")) {
             "El usuario no tiene permisos de liquidador"
         }
 
@@ -322,7 +327,7 @@ interface SiniestroDao {
             ?: error("Siniestro no encontrado")
 
         check(siniestro.idLiquidador == idLiquidador) {
-            "Este siniestro no estÃ¡ asignado a ti"
+            "Este siniestro no está asignado a ti"
         }
 
         check(siniestro.etapaNombre != "Cerrado") {
@@ -332,7 +337,7 @@ interface SiniestroDao {
         val texto = descripcion.trim()
 
         require(texto.length in 5..500) {
-            "La descripciÃ³n debe tener entre 5 y 500 caracteres"
+            "La descripción debe tener entre 5 y 500 caracteres"
         }
 
         require(fechaHora.isNotBlank()) {
@@ -360,7 +365,7 @@ interface SiniestroDao {
         SET etapaNombre = 'Cerrado',
             resultadoCierre = :resultado,
             mensajeCierre = :mensaje,
-            proximoPasoTexto = 'Tu siniestro estÃ¡ cerrado. Revisa el resultado.'
+            proximoPasoTexto = 'Tu siniestro está cerrado. Revisa el resultado.'
         WHERE idSiniestro = :idSiniestro
           AND idLiquidador = :idLiquidador
           AND etapaNombre = :etapaAnterior
@@ -385,7 +390,7 @@ interface SiniestroDao {
         val liquidador = obtenerUsuarioParaAsignacion(idLiquidador)
             ?: error("Liquidador no encontrado")
 
-        check(liquidador.rol.startsWith("LIQUIDADOR")) {
+        check(liquidador.rol.uppercase(Locale.ROOT).startsWith("LIQUIDADOR")) {
             "No tienes permisos para cerrar siniestros"
         }
 
@@ -393,17 +398,17 @@ interface SiniestroDao {
             ?: error("Siniestro no encontrado")
 
         check(siniestro.idLiquidador == idLiquidador) {
-            "Este siniestro no estÃ¡ asignado a ti"
+            "Este siniestro no está asignado a ti"
         }
 
         val cierrePermitido = when (siniestro.etapaNombre) {
-            "En evaluaciÃ³n" -> resultado == "Rechazado"
-            "En liquidaciÃ³n" -> resultado == "Aprobado" || resultado == "Rechazado"
+            "En evaluación" -> resultado == "Rechazado"
+            "En liquidación" -> resultado == "Aprobado" || resultado == "Rechazado"
             else -> false
         }
 
         check(cierrePermitido) {
-            "El resultado no estÃ¡ permitido en esta etapa"
+            "El resultado no está permitido en esta etapa"
         }
 
         val mensajeLimpio = mensaje.trim()
@@ -531,7 +536,7 @@ interface SiniestroDao {
             ?: error("Documento no encontrado")
 
         check(borrador.idSiniestro == idSiniestro && borrador.estado == "Borrador") {
-            "El documento no estÃ¡ disponible para enviar"
+            "El documento no está disponible para enviar"
         }
         check(!borrador.rutaUri.isNullOrBlank()) {
             "El borrador no tiene un archivo asociado"
@@ -550,7 +555,7 @@ interface SiniestroDao {
             ) { "No se pudo completar la solicitud" }
 
             check(eliminarDocumentoBorrador(idDocumento, idSiniestro) == 1) {
-                "No se pudo finalizar el envÃ­o"
+                "No se pudo finalizar el envío"
             }
         } else {
             check(marcarBorradorEnviado(idDocumento, idSiniestro, fechaHora) == 1) {
@@ -589,7 +594,7 @@ interface SiniestroDao {
             insertAviso(
                 AvisoEntity(
                     fechaHora = fechaHora,
-                    mensaje = "El asegurado subiÃ³ evidencia (${borrador.nombreTipoDocumento}) en el caso ${siniestro.numero}.",
+                    mensaje = "El asegurado subió evidencia (${borrador.nombreTipoDocumento}) en el caso ${siniestro.numero}.",
                     leido = false,
                     idUsuario = analista.idUsuario,
                     requiereAccion = false,
@@ -620,7 +625,7 @@ interface SiniestroDao {
         val liquidador = obtenerUsuarioParaAsignacion(idLiquidador)
             ?: error("Liquidador no encontrado")
 
-        check(liquidador.rol.startsWith("LIQUIDADOR")) {
+        check(liquidador.rol.uppercase(Locale.ROOT).startsWith("LIQUIDADOR")) {
             "No tienes permisos para solicitar documentos"
         }
 
@@ -628,7 +633,7 @@ interface SiniestroDao {
             ?: error("Siniestro no encontrado")
 
         check(siniestro.idLiquidador == idLiquidador) {
-            "Este siniestro no estÃ¡ asignado a ti"
+            "Este siniestro no está asignado a ti"
         }
 
         check(siniestro.etapaNombre != "Cerrado") {
@@ -757,8 +762,9 @@ interface SiniestroDao {
         fechaHora: String
     ) {
         val analista = obtenerUsuarioParaAsignacion(idAnalista) ?: error("Analista no encontrado")
-        check(analista.rol == "ANALISTA" || analista.rol == "ADMINISTRADOR") { "Sin permisos" }
-        require(diasProrroga == 90 || diasProrroga == 180) { "La prÃ³rroga legal debe ser de 90 o 180 dÃ­as" }
+        val rolAnalista = analista.rol.trim().uppercase(Locale.ROOT)
+        check(rolAnalista.startsWith("ANALISTA") || rolAnalista.startsWith("ADMIN")) { "Sin permisos" }
+        require(diasProrroga == 90 || diasProrroga == 180) { "La prórroga legal debe ser de 90 o 180 días" }
 
         val siniestro = obtenerSiniestroActual(idSiniestro) ?: error("Siniestro no encontrado")
         actualizarSiniestro(siniestro.copy(diasProrroga = diasProrroga))
@@ -767,7 +773,7 @@ interface SiniestroDao {
             GestionEntity(
                 idSiniestro = idSiniestro,
                 fechaHora = fechaHora,
-                descripcion = "PrÃ³rroga fundada aplicada por $diasProrroga dÃ­as (D.S. NÂ° 1.055). Motivo: $motivo",
+                descripcion = "Prórroga fundada aplicada por $diasProrroga días (D.S. N° 1.055). Motivo: $motivo",
                 responsable = "${analista.nombre} ${analista.apellido}",
                 visibleAsegurado = true
             )
@@ -777,7 +783,7 @@ interface SiniestroDao {
             insertAviso(
                 AvisoEntity(
                     fechaHora = fechaHora,
-                    mensaje = "PrÃ³rroga de $diasProrroga dÃ­as aplicada al caso ${siniestro.numero}.",
+                    mensaje = "Prórroga de $diasProrroga días aplicada al caso ${siniestro.numero}.",
                     leido = false,
                     idUsuario = idLiq,
                     requiereAccion = false,
@@ -799,9 +805,9 @@ interface SiniestroDao {
 
         actualizarSiniestro(
             siniestro.copy(
-                etapaNombre = if (siniestro.etapaNombre == "Recibido") "En evaluaciÃ³n" else siniestro.etapaNombre,
+                etapaNombre = if (siniestro.etapaNombre == "Recibido") "En evaluación" else siniestro.etapaNombre,
                 aceptadoPorLiquidador = true,
-                proximoPasoTexto = "El liquidador aceptÃ³ el caso y estÃ¡ revisando antecedentes."
+                proximoPasoTexto = "El liquidador aceptó el caso y está revisando antecedentes."
             )
         )
 
@@ -819,7 +825,7 @@ interface SiniestroDao {
             insertAviso(
                 AvisoEntity(
                     fechaHora = fechaHora,
-                    mensaje = "${liq.nombre} ${liq.apellido} aceptÃ³ el caso ${siniestro.numero}.",
+                    mensaje = "${liq.nombre} ${liq.apellido} aceptó el caso ${siniestro.numero}.",
                     leido = false,
                     idUsuario = analista.idUsuario,
                     requiereAccion = false,
@@ -840,20 +846,20 @@ interface SiniestroDao {
     ) {
         val liq1 = obtenerUsuarioParaAsignacion(idLiquidador1) ?: error("Liquidador origen no encontrado")
         val siniestro = obtenerSiniestroActual(idSiniestro) ?: error("Siniestro no encontrado")
-        check(siniestro.idLiquidador == idLiquidador1) { "Este caso no estÃ¡ asignado a ti" }
+        check(siniestro.idLiquidador == idLiquidador1) { "Este caso no está asignado a ti" }
         require(motivoRechazo.trim().length >= 10) { "Debes indicar un motivo fundado de al menos 10 caracteres" }
 
         actualizarSiniestro(
             siniestro.copy(
                 idLiquidador = idLiquidador2,
                 liquidadorNombre = if (idLiquidador2 != null) "$nombreLiquidador2 (Respaldo)" else "Por reasignar",
-                etapaNombre = if (idLiquidador2 != null) "En evaluaciÃ³n" else "Recibido",
+                etapaNombre = if (idLiquidador2 != null) "En evaluación" else "Recibido",
                 aceptadoPorLiquidador = null,
                 motivoRechazoLiquidador = motivoRechazo.trim(),
                 proximoPasoTexto = if (idLiquidador2 != null) {
                     "Caso reasignado a liquidador de respaldo."
                 } else {
-                    "Caso rechazado por liquidador; pendiente de reasignaciÃ³n."
+                    "Caso rechazado por liquidador; pendiente de reasignación."
                 }
             )
         )
@@ -862,7 +868,7 @@ interface SiniestroDao {
             GestionEntity(
                 idSiniestro = idSiniestro,
                 fechaHora = fechaHora,
-                descripcion = "Liquidador ${liq1.nombre} ${liq1.apellido} rechazÃ³ la asignaciÃ³n (${motivoRechazo.trim()}).",
+                descripcion = "Liquidador ${liq1.nombre} ${liq1.apellido} rechazó la asignación (${motivoRechazo.trim()}).",
                 responsable = "${liq1.nombre} ${liq1.apellido}",
                 visibleAsegurado = true
             )
@@ -872,7 +878,7 @@ interface SiniestroDao {
             insertAviso(
                 AvisoEntity(
                     fechaHora = fechaHora,
-                    mensaje = "URGENTE: ${liq1.nombre} ${liq1.apellido} rechazÃ³ ${siniestro.numero} (${motivoRechazo.trim()}). Requiere revisiÃ³n.",
+                    mensaje = "URGENTE: ${liq1.nombre} ${liq1.apellido} rechazó ${siniestro.numero} (${motivoRechazo.trim()}). Requiere revisión.",
                     leido = false,
                     idUsuario = analista.idUsuario,
                     requiereAccion = true,

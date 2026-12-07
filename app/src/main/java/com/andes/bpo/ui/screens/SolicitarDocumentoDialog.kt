@@ -18,8 +18,8 @@ fun SolicitarDocumentoDialog(
     onSolicitar: (String, String) -> Unit
 ) {
     val tipos = listOf(
-        "FotografÃ­a del daÃ±o",
-        "Presupuesto de reparaciÃ³n",
+        "Fotografía del daño",
+        "Presupuesto de reparación",
         "Denuncia policial",
         "Otro documento"
     )
@@ -101,7 +101,7 @@ fun SolicitarDocumentoDialog(
                 )
 
                 Text(
-                    "El asegurado verÃ¡ esta solicitud " +
+                    "El asegurado verá esta solicitud " +
                             "como pendiente.",
                     style = MaterialTheme.typography.bodySmall
                 )

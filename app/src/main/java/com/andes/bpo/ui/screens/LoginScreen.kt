@@ -140,7 +140,7 @@ fun LoginScreen(
                                 if (uiState.error != null) {
                                     Icon(
                                         Icons.Filled.Error,
-                                        contentDescription = "Error de validaciÃ³n",
+                                        contentDescription = "Error de validación",
                                         tint = MaterialTheme.colorScheme.error
                                     )
                                 }
@@ -153,7 +153,7 @@ fun LoginScreen(
                         OutlinedTextField(
                             value = uiState.contrasena,
                             onValueChange = { viewModel.onContrasenaChange(it) },
-                            label = { Text("ContraseÃ±a") },
+                            label = { Text("Contraseña") },
                             visualTransformation = if (contrasenaVisible) {
                                 VisualTransformation.None
                             } else {
@@ -172,9 +172,9 @@ fun LoginScreen(
                                             Icons.Filled.Visibility
                                         },
                                         contentDescription = if (contrasenaVisible) {
-                                            "Ocultar contraseÃ±a"
+                                            "Ocultar contraseña"
                                         } else {
-                                            "Mostrar contraseÃ±a"
+                                            "Mostrar contraseña"
                                         }
                                     )
                                 }
@@ -212,7 +212,7 @@ fun LoginScreen(
                                 .fillMaxWidth()
                                 .height(48.dp),
                             shape = RoundedCornerShape(12.dp),
-                            enabled = !uiState.isLoading
+                            enabled = !uiState.isLoading && uiState.rut.isNotBlank() && uiState.contrasena.isNotBlank()
                         ) {
                             if (uiState.isLoading) {
                                 CircularProgressIndicator(
@@ -222,7 +222,7 @@ fun LoginScreen(
                                 )
                             } else {
                                 Text(
-                                    text = "Iniciar SesiÃ³n",
+                                    text = "Iniciar Sesión",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
@@ -234,16 +234,10 @@ fun LoginScreen(
                             onClick = { navController.navigate("recuperar") }
                         ) {
                             Text(
-                                text = "Â¿Olvidaste tu contraseÃ±a?",
+                                text = "¿Olvidaste tu contraseña?",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                        }
-
-                        TextButton(
-                            onClick = { navController.navigate("registro") }
-                        ) {
-                            Text("Â¿No tienes cuenta? Crear cuenta")
                         }
                     }
                 }

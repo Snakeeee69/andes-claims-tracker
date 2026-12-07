@@ -3,12 +3,10 @@
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,8 +22,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -35,12 +31,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.andes.bpo.data.local.entity.DocumentoEntity
 import com.andes.bpo.ui.theme.PrimaryAndes
 import com.andes.bpo.utils.SesionUsuario
 import com.andes.bpo.viewmodel.EvidenciaViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,7 +55,7 @@ fun EvidenciaScreen(
             sesion?.rol?.startsWith("LIQUIDADOR") == true
 
     var mostrarOpciones by remember { mutableStateOf(false) }
-    var tipoDocumento by remember { mutableStateOf("FotografÃ­a del daÃ±o") }
+    var tipoDocumento by remember { mutableStateOf("Fotografía del daño") }
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
     var tempCameraFile by remember { mutableStateOf<File?>(null) }
     var documentoAEliminar by remember { mutableStateOf<DocumentoEntity?>(null) }
@@ -105,14 +100,14 @@ fun EvidenciaScreen(
             tempCameraUri = uri
             camara.launch(uri)
         } catch (e: Exception) {
-            errorLocal = "No se pudo abrir la cÃ¡mara: ${e.message}"
+            errorLocal = "No se pudo abrir la cámara: ${e.message}"
         }
     }
 
     val permisoCamara = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { concedido ->
-        if (concedido) iniciarCamara() else errorLocal = "Se necesita permiso para usar la cÃ¡mara"
+        if (concedido) iniciarCamara() else errorLocal = "Se necesita permiso para usar la cámara"
     }
 
     fun solicitarCamara() {
@@ -164,14 +159,14 @@ fun EvidenciaScreen(
             Spacer(Modifier.height(12.dp))
             Text(
                 if (esModoAuditoriaInterna) {
-                    "RevisiÃ³n de documentos solicitados y respaldos adjuntos por el asegurado."
+                    "Revisión de documentos solicitados y respaldos adjuntos por el asegurado."
                 } else {
-                    "ImÃ¡genes y PDF asociados a este siniestro (mÃ¡ximo 15 archivos de 5 MB)."
+                    "Imágenes y PDF asociados a este siniestro (máximo 15 archivos de 5 MB)."
                 }
             )
             if (estado.cerrado) {
                 Text(
-                    "El caso estÃ¡ cerrado: solo puedes consultar sus documentos.",
+                    "El caso está cerrado: solo puedes consultar sus documentos.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -255,7 +250,7 @@ fun EvidenciaScreen(
                             )
                         }
                         if (estado.evidencias.isEmpty()) {
-                            item { Text("TodavÃ­a no hay archivos adjuntos a este siniestro.") }
+                            item { Text("Todavía no hay archivos adjuntos a este siniestro.") }
                         } else {
                             items(
                                 estado.evidencias,
@@ -271,23 +266,32 @@ fun EvidenciaScreen(
                                     onEliminar = { documentoAEliminar = documento },
                                     onAbrirPdf = {
                                         val ruta = documento.rutaUri.orEmpty()
-                                        val archivo = File(ruta)
-                                        if (ruta.startsWith("local://") || !archivo.exists()) {
-                                            documentoVisorDigital = documento
-                                        } else {
+                                        if (ruta.startsWith("http")) {
                                             try {
-                                                val uri = FileProvider.getUriForFile(
-                                                    context,
-                                                    "${context.packageName}.fileprovider",
-                                                    archivo
-                                                )
-                                                val intent = Intent(Intent.ACTION_VIEW).apply {
-                                                    setDataAndType(uri, "application/pdf")
-                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                }
+                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ruta))
                                                 context.startActivity(intent)
                                             } catch (_: Exception) {
                                                 documentoVisorDigital = documento
+                                            }
+                                        } else {
+                                            val archivo = File(ruta)
+                                            if (ruta.startsWith("local://") || !archivo.exists()) {
+                                                documentoVisorDigital = documento
+                                            } else {
+                                                try {
+                                                    val uri = FileProvider.getUriForFile(
+                                                        context,
+                                                        "${context.packageName}.fileprovider",
+                                                        archivo
+                                                    )
+                                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                                        setDataAndType(uri, "application/pdf")
+                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    }
+                                                    context.startActivity(intent)
+                                                } catch (_: Exception) {
+                                                    documentoVisorDigital = documento
+                                                }
                                             }
                                         }
                                     }
@@ -322,7 +326,7 @@ fun EvidenciaScreen(
                                 Text("Recepcionado: ${doc.fechaRecepcion}", fontSize = 12.sp)
                             }
                             if (!doc.comentario.isNullOrBlank()) {
-                                Text("ObservaciÃ³n: ${doc.comentario}", fontSize = 12.sp)
+                                Text("Observación: ${doc.comentario}", fontSize = 12.sp)
                             }
                         }
                     }
@@ -345,14 +349,14 @@ fun EvidenciaScreen(
             title = { Text("Agregar evidencia") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Indica quÃ© tipo de documento vas a adjuntar:")
+                    Text("Indica qué tipo de documento vas a adjuntar:")
                     listOf(
-                        "FotografÃ­a del daÃ±o",
+                        "Fotografía del daño",
                         "Parte Policial / Denuncia",
                         "Informe de Bomberos",
-                        "PÃ³liza / GuÃ­a de Despacho",
+                        "Póliza / Guía de Despacho",
                         "Presupuesto o Factura",
-                        "Orden MÃ©dica / Boleta",
+                        "Orden Médica / Boleta",
                         "Otro documento"
                     ).forEach { opcion ->
                         Row(
@@ -374,7 +378,7 @@ fun EvidenciaScreen(
                             mostrarOpciones = false
                             galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }, modifier = Modifier.fillMaxWidth()
-                    ) { Text("Elegir imagen de la galerÃ­a") }
+                    ) { Text("Elegir imagen de la galería") }
                     OutlinedButton(
                         onClick = {
                             mostrarOpciones = false
@@ -386,7 +390,7 @@ fun EvidenciaScreen(
                             mostrarOpciones = false
                             solicitarCamara()
                         }, modifier = Modifier.fillMaxWidth()
-                    ) { Text("Tomar una fotografÃ­a") }
+                    ) { Text("Tomar una fotografía") }
                 }
             },
             confirmButton = {
@@ -399,7 +403,7 @@ fun EvidenciaScreen(
         AlertDialog(
             onDismissRequest = { documentoAEliminar = null },
             title = { Text("Eliminar borrador") },
-            text = { Text("Â¿Deseas eliminar '${documento.nombreArchivo}'? Esta acciÃ³n no se puede deshacer.") },
+            text = { Text("¿Deseas eliminar '${documento.nombreArchivo}'? Esta acción no se puede deshacer.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.eliminarBorrador(idSiniestro, documento.idDocumento)
@@ -425,6 +429,7 @@ private fun EvidenciaGuardadaCard(
     val ruta = documento.rutaUri.orEmpty()
     val esPdfODigital = File(ruta).extension.equals("pdf", ignoreCase = true) ||
             ruta.startsWith("local://") ||
+            ruta.lowercase().endsWith(".pdf") ||
             documento.nombreArchivo?.endsWith(".pdf", ignoreCase = true) == true
     val esBorrador = documento.estado == "Borrador"
 
@@ -440,27 +445,13 @@ private fun EvidenciaGuardadaCard(
                 Text("Fecha: ${documento.fechaRecepcion}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!esPdfODigital && ruta.isNotBlank()) {
-                val imagen by produceState<ImageBitmap?>(initialValue = null, key1 = ruta) {
-                    value = withContext(Dispatchers.IO) {
-                        val dimensiones = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeFile(ruta, dimensiones)
-                        if (dimensiones.outWidth <= 0) return@withContext null
-                        var escala = 1
-                        while (dimensiones.outWidth / escala > 1024 ||
-                            dimensiones.outHeight / escala > 1024
-                        ) escala *= 2
-                        val opciones = BitmapFactory.Options().apply { inSampleSize = escala }
-                        BitmapFactory.decodeFile(ruta, opciones)?.asImageBitmap()
-                    }
-                }
-                if (imagen != null) {
-                    Image(
-                        bitmap = imagen!!,
-                        contentDescription = "Vista previa de ${documento.nombreArchivo}",
-                        modifier = Modifier.fillMaxWidth().height(150.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                }
+                val modeloImagen: Any = if (ruta.startsWith("http")) ruta else File(ruta)
+                AsyncImage(
+                    model = modeloImagen,
+                    contentDescription = "Vista previa de ${documento.nombreArchivo}",
+                    modifier = Modifier.fillMaxWidth().height(150.dp),
+                    contentScale = ContentScale.Fit
+                )
             }
             if (esPdfODigital) {
                 OutlinedButton(onClick = onAbrirPdf, modifier = Modifier.fillMaxWidth()) {

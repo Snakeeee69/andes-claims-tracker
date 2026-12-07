@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -79,7 +80,7 @@ fun BandejaAnalistaScreen(
         it.motivoRechazoLiquidador != null && it.etapaNombre != "Cerrado"
     }
     val enSeguimientoActivos = estado.todosLosCasos.filter {
-        it.etapaNombre == "En evaluaciÃ³n" || it.etapaNombre == "En liquidaciÃ³n"
+        it.etapaNombre == "En evaluación" || it.etapaNombre == "En liquidación"
     }
     val cerrados = estado.todosLosCasos.filter {
         it.etapaNombre == "Cerrado"
@@ -109,7 +110,7 @@ fun BandejaAnalistaScreen(
                             Icon(Icons.Default.Inbox, contentDescription = null)
                         }
                     },
-                    label = { Text(if (esModoAdmin) "SupervisiÃ³n" else "Bandeja", fontSize = 11.sp) }
+                    label = { Text(if (esModoAdmin) "Supervisión" else "Bandeja", fontSize = 11.sp) }
                 )
 
                 if (esModoAdmin) {
@@ -125,7 +126,7 @@ fun BandejaAnalistaScreen(
                         onClick = { tabInferior = "catalogo" },
                         colors = navItemColors,
                         icon = { Icon(Icons.Default.GridView, contentDescription = null) },
-                        label = { Text("Ãreas", fontSize = 11.sp) }
+                        label = { Text("Áreas", fontSize = 11.sp) }
                     )
                 } else {
                     NavigationBarItem(
@@ -176,13 +177,13 @@ fun BandejaAnalistaScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (esModoAdmin) "ADMINISTRADOR Â· GOBERNANZA" else "ANALISTA OPERATIVO Â· SINIESTROS",
+                                text = if (esModoAdmin) "ADMINISTRADOR · GOBERNANZA" else "ANALISTA OPERATIVO · SINIESTROS",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MintAndes,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (esModoAdmin) "Control Total Andes BPO" else "Centro de AsignaciÃ³n y Plazos",
+                                text = if (esModoAdmin) "Control Total Andes BPO" else "Centro de Asignación y Plazos",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold
@@ -198,7 +199,9 @@ fun BandejaAnalistaScreen(
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (esModoAdmin) {
-                                IconButton(onClick = { navController.navigate("notificaciones") }) {
+                                IconButton(onClick = {
+                                    navController.navigate("notificaciones/${sesionActual?.rut ?: ""}")
+                                }) {
                                     BadgedBox(badge = { if (avisosNoLeidos > 0) Badge { Text("$avisosNoLeidos") } }) {
                                         Icon(Icons.Default.Notifications, contentDescription = "Avisos", tint = Color.White)
                                     }
@@ -257,7 +260,7 @@ fun BandejaAnalistaScreen(
                                 OutlinedTextField(
                                     value = textoBusqueda,
                                     onValueChange = { textoBusqueda = it },
-                                    placeholder = { Text("Buscar por NÂ° siniestro, pÃ³liza o ramo...", fontSize = 13.sp) },
+                                    placeholder = { Text("Buscar por N° siniestro, póliza o ramo...", fontSize = 13.sp) },
                                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = PrimaryAndes) },
                                     trailingIcon = {
                                         if (textoBusqueda.isNotEmpty()) {
@@ -337,7 +340,7 @@ fun BandejaAnalistaScreen(
                                             text = if (filtroCasos == "rechazados") {
                                                 "Casos rechazados por liquidador (${prioritarios.size})"
                                             } else {
-                                                "Requieren asignaciÃ³n o reasignaciÃ³n (${prioritarios.size})"
+                                                "Requieren asignación o reasignación (${prioritarios.size})"
                                             },
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
@@ -353,7 +356,7 @@ fun BandejaAnalistaScreen(
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Text(
-                                                    text = "Sin casos pendientes de asignaciÃ³n en esta vista.",
+                                                    text = "Sin casos pendientes de asignación en esta vista.",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = Color.Gray,
                                                     modifier = Modifier.padding(14.dp)
@@ -380,7 +383,7 @@ fun BandejaAnalistaScreen(
                                     item {
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
-                                            text = "En evaluaciÃ³n y liquidaciÃ³n (${enCurso.size})",
+                                            text = "En evaluación y liquidación (${enCurso.size})",
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = PrimaryAndes
@@ -395,7 +398,7 @@ fun BandejaAnalistaScreen(
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Text(
-                                                    text = "No hay casos asignados en evaluaciÃ³n o liquidaciÃ³n.",
+                                                    text = "No hay casos asignados en evaluación o liquidación.",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = Color.Gray,
                                                     modifier = Modifier.padding(14.dp)
@@ -478,7 +481,7 @@ fun BandejaAnalistaScreen(
                                 it.idLiquidador == liq.idUsuario && it.etapaNombre == "Cerrado"
                             }
                             val etiquetaEquipo = when (liq.equipo) {
-                                "VEHICULOS" -> "VehÃ­culos"
+                                "VEHICULOS" -> "Vehículos"
                                 "HOGAR" -> "Hogar e Incendio"
                                 "SALUD" -> "Salud y Vida"
                                 else -> liq.equipo ?: "General"
@@ -528,7 +531,7 @@ fun BandejaAnalistaScreen(
                                     }
 
                                     Text(
-                                        text = "RUT ${liq.rut} Â· ${liq.correo} Â· $cerradosLiq cerrados",
+                                        text = "RUT ${liq.rut} · ${liq.correo} · $cerradosLiq cerrados",
                                         fontSize = 11.sp,
                                         color = Color.Gray
                                     )
@@ -543,7 +546,7 @@ fun BandejaAnalistaScreen(
                                                     .padding(vertical = 2.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
-                                                Text("${c.numero} Â· ${c.tipoSiniestroNombre}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                Text("${c.numero} · ${c.tipoSiniestroNombre}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                                 Text(c.etapaNombre, fontSize = 11.sp, color = PrimaryAndes)
                                             }
                                         }
@@ -620,7 +623,7 @@ fun BandejaAnalistaScreen(
                                             )
                                             if (casoVinculado != null) {
                                                 Text(
-                                                    text = "Toca para revisar ${casoVinculado.numero} â†’",
+                                                    text = "Toca para revisar ${casoVinculado.numero} →",
                                                     fontSize = 11.sp,
                                                     color = PrimaryAndes,
                                                     fontWeight = FontWeight.Bold
@@ -651,6 +654,22 @@ fun BandejaAnalistaScreen(
                     }
 
                     Column(modifier = Modifier.fillMaxSize()) {
+                        if (esModoAdmin) {
+                            Button(
+                                onClick = { navController.navigate("registro") },
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryAndes),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                                    .height(46.dp)
+                            ) {
+                                Icon(Icons.Default.PersonAdd, contentDescription = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Crear nueva cuenta de usuario", fontWeight = FontWeight.Bold)
+                            }
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -715,7 +734,7 @@ fun BandejaAnalistaScreen(
                     ) {
                         item {
                             Text(
-                                "CatÃ¡logo de Ã¡reas y ramos asegurados (${estado.areasCatalogo.size})",
+                                "Catálogo de áreas y ramos asegurados (${estado.areasCatalogo.size})",
                                 fontWeight = FontWeight.Bold,
                                 color = PrimaryAndes,
                                 style = MaterialTheme.typography.titleSmall
@@ -726,9 +745,9 @@ fun BandejaAnalistaScreen(
                             val activosArea = estado.todosLosCasos.count { it.idArea == area.idArea && it.etapaNombre != "Cerrado" }
                             val polizas = area.polizasDisponibles.split("|").filter { it.isNotBlank() }
                             val esp = when (area.idArea) {
-                                1 -> "Javier Paredes Â· Equipo VehÃ­culos"
-                                2 -> "Nacho Vargas Â· Equipo Hogar"
-                                3 -> "Elena Vargas Â· Equipo Salud"
+                                1 -> "Javier Paredes · Equipo Vehículos"
+                                2 -> "Nacho Vargas · Equipo Hogar"
+                                3 -> "Elena Vargas · Equipo Salud"
                                 else -> "Sin especialista titular"
                             }
 
@@ -754,7 +773,7 @@ fun BandejaAnalistaScreen(
                                         }
                                     }
                                     Text(
-                                        text = "PÃ³lizas habilitadas: ${polizas.joinToString(", ")}",
+                                        text = "Pólizas habilitadas: ${polizas.joinToString(", ")}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color.DarkGray
                                     )
@@ -783,7 +802,7 @@ fun BandejaAnalistaScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Â¿Seguro que deseas eliminar permanentemente esta cuenta del sistema?",
+                        text = "¿Seguro que deseas eliminar permanentemente esta cuenta del sistema?",
                         fontSize = 13.sp
                     )
                     Surface(
@@ -845,7 +864,7 @@ fun BandejaAnalistaScreen(
         AlertDialog(
             onDismissRequest = { viewModel.cerrarSeleccion() },
             containerColor = Color.White,
-            title = { Text("GestiÃ³n ${casoSel.numero}", fontWeight = FontWeight.Bold, color = PrimaryAndes) },
+            title = { Text("Gestión ${casoSel.numero}", fontWeight = FontWeight.Bold, color = PrimaryAndes) },
             text = {
                 Column(
                     modifier = Modifier
@@ -875,8 +894,8 @@ fun BandejaAnalistaScreen(
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(casoSel.tipoSiniestroNombre, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PrimaryAndes)
-                            Text("${casoSel.companiaNombre} Â· PÃ³liza ${casoSel.numeroPoliza}", fontSize = 12.sp)
-                            Text("Etapa: ${casoSel.etapaNombre} Â· ${casoSel.comunaNombre}", fontSize = 11.sp, color = Color.DarkGray)
+                            Text("${casoSel.companiaNombre} · Póliza ${casoSel.numeroPoliza}", fontSize = 12.sp)
+                            Text("Etapa: ${casoSel.etapaNombre} · ${casoSel.comunaNombre}", fontSize = 11.sp, color = Color.DarkGray)
                             Text(casoSel.descripcion, fontSize = 11.sp, color = Color.DarkGray)
                             if (casoSel.liquidadorNombre != null) {
                                 Text("Liquidador: ${casoSel.liquidadorNombre}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = PrimaryAndes)
@@ -912,7 +931,7 @@ fun BandejaAnalistaScreen(
                         ) {
                             Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(15.dp), tint = PrimaryAndes)
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("BitÃ¡cora", fontSize = 11.sp, color = PrimaryAndes)
+                            Text("Bitácora", fontSize = 11.sp, color = PrimaryAndes)
                         }
                     }
 
@@ -941,7 +960,7 @@ fun BandejaAnalistaScreen(
                             selected = modoSheet == "prorroga",
                             onClick = { modoSheet = "prorroga" },
                             colors = chipDialogColors,
-                            label = { Text("PrÃ³rroga legal", fontSize = 12.sp) },
+                            label = { Text("Prórroga legal", fontSize = 12.sp) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -985,37 +1004,37 @@ fun BandejaAnalistaScreen(
                                         )
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text("${liq.nombre} ${liq.apellido}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                            Text("Especialidad: ${liq.equipo ?: "General"} Â· $cargaLiq casos activos", fontSize = 11.sp, color = Color.DarkGray)
+                                            Text("Especialidad: ${liq.equipo ?: "General"} · $cargaLiq casos activos", fontSize = 11.sp, color = Color.DarkGray)
                                         }
                                     }
                                 }
                             }
                         }
                     } else {
-                        Text("PrÃ³rroga fundada D.S. NÂ° 1.055:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Prórroga fundada D.S. N° 1.055:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = diasProrroga == 90,
                                 onClick = { diasProrroga = 90 },
                                 colors = chipDialogColors,
-                                label = { Text("90 dÃ­as") }
+                                label = { Text("90 días") }
                             )
                             FilterChip(
                                 selected = diasProrroga == 180,
                                 onClick = { diasProrroga = 180 },
                                 colors = chipDialogColors,
-                                label = { Text("180 dÃ­as") }
+                                label = { Text("180 días") }
                             )
                         }
                         val largoActual = justificacionProrroga.trim().length
                         OutlinedTextField(
                             value = justificacionProrroga,
                             onValueChange = { justificacionProrroga = it.take(300) },
-                            label = { Text("JustificaciÃ³n fundada") },
+                            label = { Text("Justificación fundada") },
                             minLines = 3,
                             supportingText = {
                                 Text(
-                                    text = if (largoActual < 5) "Faltan ${5 - largoActual} caracteres (mÃ­nimo 5)" else "$largoActual/300 caracteres",
+                                    text = if (largoActual < 5) "Faltan ${5 - largoActual} caracteres (mínimo 5)" else "$largoActual/300 caracteres",
                                     color = if (largoActual < 5) MaterialTheme.colorScheme.error else PrimaryAndes
                                 )
                             },
@@ -1042,9 +1061,9 @@ fun BandejaAnalistaScreen(
                 ) {
                     Text(
                         if (modoSheet == "liq") {
-                            if (estado.asignando) "Asignando..." else "Confirmar asignaciÃ³n"
+                            if (estado.asignando) "Asignando..." else "Confirmar asignación"
                         } else {
-                            "Aplicar prÃ³rroga"
+                            "Aplicar prórroga"
                         }
                     )
                 }
@@ -1127,17 +1146,17 @@ private fun CardCasoAnalistaCompleto(
             if (siniestro.modeloVehiculo.isNotBlank()) {
                 Text(siniestro.modeloVehiculo, fontSize = 12.sp, color = Color.DarkGray)
             }
-            Text("${siniestro.companiaNombre} Â· PÃ³liza ${siniestro.numeroPoliza}", fontSize = 12.sp, color = Color.DarkGray)
-            Text("Ingreso: ${siniestro.fechaReporte} Â· ${siniestro.comunaNombre}", fontSize = 11.sp, color = Color.Gray)
+            Text("${siniestro.companiaNombre} · Póliza ${siniestro.numeroPoliza}", fontSize = 12.sp, color = Color.DarkGray)
+            Text("Ingreso: ${siniestro.fechaReporte} · ${siniestro.comunaNombre}", fontSize = 11.sp, color = Color.Gray)
 
             if (siniestro.idLiquidador != null) {
                 val estadoAceptacion = when (siniestro.aceptadoPorLiquidador) {
                     true -> "Aceptado"
                     false -> "Rechazado"
-                    null -> "Pendiente de aceptaciÃ³n (2d hÃ¡b.)"
+                    null -> "Pendiente de aceptación (2d háb.)"
                 }
                 Text(
-                    text = "Liquidador: ${siniestro.liquidadorNombre} Â· $estadoAceptacion",
+                    text = "Liquidador: ${siniestro.liquidadorNombre} · $estadoAceptacion",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = PrimaryAndes
@@ -1153,7 +1172,7 @@ private fun CardCasoAnalistaCompleto(
                     ) {
                         Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
                         Text(
-                            text = "Rechazado â€” $motivo",
+                            text = "Rechazado — $motivo",
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             fontSize = 11.sp
                         )
@@ -1185,7 +1204,7 @@ private fun CardCasoAnalistaCompleto(
                 ) {
                     Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(15.dp), tint = PrimaryAndes)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("BitÃ¡cora", fontSize = 12.sp, color = PrimaryAndes)
+                    Text("Bitácora", fontSize = 12.sp, color = PrimaryAndes)
                 }
             }
 
@@ -1201,7 +1220,7 @@ private fun CardCasoAnalistaCompleto(
                         text = when {
                             esRechazado -> "Reasignar Liquidador"
                             siniestro.idLiquidador == null -> "Asignar Liquidador"
-                            else -> "PrÃ³rroga Legal / Reasignar"
+                            else -> "Prórroga Legal / Reasignar"
                         },
                         fontWeight = FontWeight.Bold
                     )
@@ -1226,9 +1245,9 @@ private fun CardUsuarioAdmin(
         "ASEGURADO_EMPRESA" to "Asegurado 2 (Empresa / Corredor)",
         "ANALISTA" to "Analista Operativo",
         "ADMINISTRADOR" to "Administrador",
-        "LIQUIDADOR_VEHICULOS" to "Liquidador Â· VehÃ­culos",
-        "LIQUIDADOR_HOGAR" to "Liquidador Â· Hogar",
-        "LIQUIDADOR_SALUD" to "Liquidador Â· Salud"
+        "LIQUIDADOR_VEHICULOS" to "Liquidador · Vehículos",
+        "LIQUIDADOR_HOGAR" to "Liquidador · Hogar",
+        "LIQUIDADOR_SALUD" to "Liquidador · Salud"
     )
     var expandido by remember { mutableStateOf(false) }
     val etiquetaActual = opcionesRoles.firstOrNull { it.first == rolActual }?.second ?: rolActual
@@ -1257,7 +1276,7 @@ private fun CardUsuarioAdmin(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(nombre, fontWeight = FontWeight.Bold, color = PrimaryAndes)
-                    Text("RUT $rut Â· $correo", fontSize = 12.sp, color = Color.DarkGray)
+                    Text("RUT $rut · $correo", fontSize = 12.sp, color = Color.DarkGray)
                 }
                 if (esUsuarioActual) {
                     Surface(color = MintAndes, shape = RoundedCornerShape(6.dp)) {

@@ -49,19 +49,19 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
 
             return when {
                 !rut.matches(Regex("[0-9]{7,8}[0-9K]")) ->
-                    "Ingresa un RUT vÃ¡lido, como en el inicio de sesiÃ³n"
+                    "Ingresa un RUT válido, como en el inicio de sesión"
 
                 codigoIngresado.isBlank() ->
-                    "Ingresa tu cÃ³digo de recuperaciÃ³n"
+                    "Ingresa tu código de recuperación"
 
                 nuevaClave.length !in 8..72 ->
-                    "La contraseÃ±a debe tener entre 8 y 72 caracteres"
+                    "La contraseña debe tener entre 8 y 72 caracteres"
 
                 !nuevaClave.any { it.isLetter() } || !nuevaClave.any { it.isDigit() } ->
-                    "La contraseÃ±a debe contener letras y nÃºmeros"
+                    "La contraseña debe contener letras y números"
 
                 nuevaClave != confirmarClave ->
-                    "Las contraseÃ±as no coinciden"
+                    "Las contraseñas no coinciden"
 
                 else -> null
             }
@@ -80,13 +80,13 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
             try {
                 val codigo = withContext(Dispatchers.IO) {
                     val sesion = SesionUsuario.obtenerSesion()
-                        ?: error("Debes iniciar sesiÃ³n para configurar la recuperaciÃ³n")
+                        ?: error("Debes iniciar sesión para configurar la recuperación")
 
                     val loginResp = RetrofitClient.api.login(
                         LoginRequest(sesion.rut, contrasenaActual)
                     )
                     if (!loginResp.isSuccessful || loginResp.body() == null) {
-                        error("La contraseÃ±a actual no es correcta")
+                        error("La contraseña actual no es correcta")
                     }
 
                     val authBody = loginResp.body()!!
@@ -108,7 +108,7 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
                     if (!updateResp.isSuccessful) {
                         val msg = RetrofitClient.extraerMensajeError(
                             updateResp.errorBody()?.string(),
-                            "No se pudo guardar el cÃ³digo en el servidor"
+                            "No se pudo guardar el código en el servidor"
                         )
                         throw Exception(msg)
                     }
@@ -124,14 +124,14 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        error = "Sin conexiÃ³n con el servidor (10.0.2.2:8080)"
+                        error = "Sin conexión con el servidor (10.0.2.2:8080)"
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        error = e.message ?: "No se pudo generar el cÃ³digo"
+                        error = e.message ?: "No se pudo generar el código"
                     )
                 }
             }
@@ -145,11 +145,11 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
         val correo = correoIngresado.trim()
 
         if (!rut.matches(Regex("[0-9]{7,8}[0-9K]"))) {
-            _uiState.update { it.copy(error = "Ingresa un RUT vÃ¡lido") }
+            _uiState.update { it.copy(error = "Ingresa un RUT válido") }
             return
         }
         if (!Patterns.EMAIL_ADDRESS.matcher(correo).matches()) {
-            _uiState.update { it.copy(error = "Ingresa un correo electrÃ³nico vÃ¡lido") }
+            _uiState.update { it.copy(error = "Ingresa un correo electrónico válido") }
             return
         }
 
@@ -169,7 +169,7 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
                         RecuperarRequest(rut = rut, correo = correo)
                     )
                     if (response.isSuccessful) {
-                        response.body()?.mensaje ?: "CÃ³digo de 6 dÃ­gitos enviado a $correo"
+                        response.body()?.mensaje ?: "Código de 6 dígitos enviado a $correo"
                     } else {
                         val msg = RetrofitClient.extraerMensajeError(
                             response.errorBody()?.string(),
@@ -192,14 +192,14 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        error = "Sin conexiÃ³n con el servidor para enviar el correo"
+                        error = "Sin conexión con el servidor para enviar el correo"
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        error = e.message ?: "No se pudo enviar el cÃ³digo de verificaciÃ³n"
+                        error = e.message ?: "No se pudo enviar el código de verificación"
                     )
                 }
             }
@@ -224,7 +224,7 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
                         nuevaClave = nuevaClave,
                         confirmarClave = confirmarClave
                     )
-                    require(errorDatos == null) { errorDatos ?: "Datos invÃ¡lidos" }
+                    require(errorDatos == null) { errorDatos ?: "Datos inválidos" }
 
                     val rut = normalizarRutRecuperacion(rutIngresado)
                     val response = RetrofitClient.api.confirmarNuevaClave(
@@ -237,7 +237,7 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
                     if (!response.isSuccessful) {
                         val msg = RetrofitClient.extraerMensajeError(
                             response.errorBody()?.string(),
-                            "CÃ³digo de recuperaciÃ³n invÃ¡lido o expirado"
+                            "Código de recuperación inválido o expirado"
                         )
                         throw Exception(msg)
                     }
@@ -251,14 +251,14 @@ class RecuperacionViewModel(application: Application) : AndroidViewModel(applica
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        error = "Sin conexiÃ³n con el servidor (10.0.2.2:8080)"
+                        error = "Sin conexión con el servidor (10.0.2.2:8080)"
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        error = e.message ?: "No se pudo recuperar la contraseÃ±a"
+                        error = e.message ?: "No se pudo recuperar la contraseña"
                     )
                 }
             }

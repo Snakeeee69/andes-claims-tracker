@@ -6,13 +6,16 @@ import com.andes.bpo.data.local.dao.SiniestroDao
 import com.andes.bpo.data.local.dao.UsuarioDao
 import com.andes.bpo.data.local.entity.*
 import com.andes.bpo.data.remote.AndesApiService
-import com.andes.bpo.data.remote.DocumentoRemoteDto
 import com.andes.bpo.data.remote.RetrofitClient
 import com.andes.bpo.data.remote.SiniestroRemoteDto
 import com.andes.bpo.utils.SesionUsuario
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.firstOrNull
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -87,7 +90,7 @@ class SiniestroRepository(
             dao.insertAviso(
                 AvisoEntity(
                     fechaHora = siniestro.fechaReporte,
-                    mensaje = "Nuevo siniestro recibido: ${siniestro.numero} (${siniestro.tipoSiniestroNombre}) reportado por $nombreAsegurado. Pendiente de asignaciÃ³n.",
+                    mensaje = "Nuevo siniestro recibido: ${siniestro.numero} (${siniestro.tipoSiniestroNombre}) reportado por $nombreAsegurado. Pendiente de asignación.",
                     leido = false,
                     idUsuario = analista.idUsuario,
                     requiereAccion = true,
@@ -173,7 +176,7 @@ class SiniestroRepository(
                             }
                         } else {
                             val nombreArea = when (rem.idArea) {
-                                1 -> "VehÃ­culo - Siniestro"
+                                1 -> "Vehículo - Siniestro"
                                 2 -> "Hogar - Siniestro"
                                 3 -> "Salud - Siniestro"
                                 else -> "Siniestro General"
@@ -230,11 +233,11 @@ class SiniestroRepository(
 
                 remotos.forEach { item ->
                     val textoEvento = listOfNotNull(
-                        item.evento?.trim()?.takeIf { it.isNotBlank() },
+                        item.accion?.trim()?.takeIf { it.isNotBlank() },
                         item.detalle?.trim()?.takeIf { it.isNotBlank() }
-                    ).joinToString(": ").ifBlank { "ActualizaciÃ³n registrada en central" }
+                    ).joinToString(": ").ifBlank { "Actualización registrada en central" }
 
-                    val fechaFormateada = convertirFechaHoraDesdeIso(item.fechaEvento)
+                    val fechaFormateada = convertirFechaHoraDesdeIso(item.fechaRegistro)
                         .ifBlank { localSiniestro.fechaReporte }
 
                     val yaExiste = existentes.any {
@@ -268,16 +271,38 @@ class SiniestroRepository(
         val id = dao.insertDocumento(documento)
         runCatching {
             val remoteSiniestroId = localToRemoteId[documento.idSiniestro] ?: documento.idSiniestro.toLong()
-            val docDto = DocumentoRemoteDto(
-                siniestroId = remoteSiniestroId,
-                nombreArchivo = (documento.nombreArchivo ?: "archivo_adjunto").take(150),
-                tipoDocumento = documento.nombreTipoDocumento.take(50),
-                urlArchivo = (documento.rutaUri ?: "local://evidencia/${id}").take(500),
-                fechaSubida = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-            )
-            val resp = api.subirDocumentoSiniestro(remoteSiniestroId, docDto)
-            if (!resp.isSuccessful) {
-                Log.e("SiniestroSync", "Error POST documento (${resp.code()}): ${resp.errorBody()?.string()}")
+            val rutaLocal = documento.rutaUri
+            val file = if (!rutaLocal.isNullOrBlank() && !rutaLocal.startsWith("http")) File(rutaLocal) else null
+
+            if (file != null && file.exists()) {
+                val mimeType = if (file.extension.equals("pdf", ignoreCase = true)) {
+                    "application/pdf"
+                } else {
+                    "image/jpeg"
+                }
+                val requestFile = file.asRequestBody(mimeType.toMediaTypeOrNull())
+                val bodyArchivo = MultipartBody.Part.createFormData(
+                    "file",
+                    documento.nombreArchivo ?: file.name,
+                    requestFile
+                )
+
+                val resp = api.subirDocumentoSiniestro(
+                    siniestroId = remoteSiniestroId,
+                    file = bodyArchivo
+                )
+                if (resp.isSuccessful) {
+                    resp.body()?.urlArchivo?.let { urlRemota ->
+                        dao.insertDocumento(
+                            documento.copy(
+                                idDocumento = id.toInt(),
+                                rutaUri = urlRemota
+                            )
+                        )
+                    }
+                } else {
+                    Log.e("SiniestroSync", "Error POST documento (${resp.code()}): ${resp.errorBody()?.string()}")
+                }
             }
         }.onFailure {
             Log.e("SiniestroSync", "Fallo red al subir documento", it)

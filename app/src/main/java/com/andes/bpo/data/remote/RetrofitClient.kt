@@ -6,21 +6,25 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    private const val GATEWAY_URL = "http://10.0.2.2:8080/"
+    const val GATEWAY_URL = "https://ql7f1mqf-8080.brs.devtunnels.ms/"
     var jwtToken: String? = null
     var usuarioLogueado: UsuarioEntity? = null
     private val gson = Gson()
 
     private val client = OkHttpClient.Builder()
+        .connectTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val builder = chain.request().newBuilder()
             jwtToken?.let { builder.addHeader("Authorization", "Bearer $it") }
             chain.proceed(builder.build())
         }
         .addInterceptor(HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = HttpLoggingInterceptor.Level.HEADERS
         })
         .build()
 
@@ -31,6 +35,12 @@ object RetrofitClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(AndesApiService::class.java)
+    }
+
+    fun urlCompleta(rutaRelativa: String?): String? {
+        if (rutaRelativa.isNullOrBlank()) return null
+        if (rutaRelativa.startsWith("http")) return rutaRelativa
+        return GATEWAY_URL.trimEnd('/') + "/" + rutaRelativa.trimStart('/')
     }
 
     fun sanitizarUsuario(raw: UsuarioEntity): UsuarioEntity {

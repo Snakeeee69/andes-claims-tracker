@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,8 +50,8 @@ fun TrackingScreen(
     } else {
         val textoEstado = when (uiState.estadoActual) {
             1 -> "Recibido"
-            2 -> "En evaluaciÃ³n"
-            3 -> "En liquidaciÃ³n"
+            2 -> "En evaluación"
+            3 -> "En liquidación"
             4 -> "Cerrado"
             else -> "En progreso"
         }
@@ -64,11 +65,11 @@ fun TrackingScreen(
             uiState.tipo.contains("Hogar", ignoreCase = true) ||
                     uiState.tipo.contains("Incendio", ignoreCase = true) ||
                     uiState.subtipo.contains("Hogar", ignoreCase = true) ||
-                    uiState.subtipo.contains("Incendio", ignoreCase = true) -> "DirecciÃ³n del inmueble"
+                    uiState.subtipo.contains("Incendio", ignoreCase = true) -> "Dirección del inmueble"
 
-            uiState.tipo.contains("VehÃ­culo", ignoreCase = true) ||
+            uiState.tipo.contains("Vehículo", ignoreCase = true) ||
                     uiState.tipo.contains("Auto", ignoreCase = true) ||
-                    uiState.subtipo.contains("VehÃ­culo", ignoreCase = true) ||
+                    uiState.subtipo.contains("Vehículo", ignoreCase = true) ||
                     uiState.subtipo.contains("Auto", ignoreCase = true) -> "Modelo"
 
             else -> "Bien o persona asegurada"
@@ -179,13 +180,15 @@ fun TrackingScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = "Â¡Hola, $nombreUsuario!",
+                    text = "¡Hola, $nombreUsuario!",
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF263C35)
+                    color = Color(0xFF263C35),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Revisa aquÃ­ el avance y detalle de tus siniestros.",
+                    text = "Revisa aquí el avance y detalle de tus siniestros.",
                     fontSize = 13.sp,
                     color = Color.Gray
                 )
@@ -205,7 +208,7 @@ fun TrackingScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "ÃšLTIMO SINIESTRO",
+                                    text = "ÚLTIMO SINIESTRO",
                                     color = Color.White.copy(alpha = 0.8f),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
@@ -224,14 +227,36 @@ fun TrackingScreen(
 
                             Spacer(modifier = Modifier.height(16.dp))
 
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                InfoBoxItem(titulo = "Tipo", valor = uiState.tipo)
-                                InfoBoxItem(titulo = "Fecha ocurrencia", valor = uiState.fechaOcurrencia)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                InfoBoxItem(
+                                    titulo = "Tipo",
+                                    valor = uiState.tipo,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                InfoBoxItem(
+                                    titulo = "Fecha ocurrencia",
+                                    valor = uiState.fechaOcurrencia,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                             Spacer(modifier = Modifier.height(10.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                InfoBoxItem(titulo = "Comuna", valor = uiState.comuna)
-                                InfoBoxItem(titulo = "Reporte", valor = uiState.fechaReporte)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                InfoBoxItem(
+                                    titulo = "Comuna",
+                                    valor = uiState.comuna,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                InfoBoxItem(
+                                    titulo = "Reporte",
+                                    valor = uiState.fechaReporte,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
 
                             Spacer(modifier = Modifier.height(20.dp))
@@ -266,10 +291,23 @@ fun TrackingScreen(
                                 }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text("Liquidador/a asignado/a", color = Color.Gray, fontSize = 12.sp)
-                                Text(uiState.nombreLiquidador, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF263C35))
-                                Text(uiState.empresaLiquidador, color = Color.Gray, fontSize = 12.sp)
+                                Text(
+                                    text = uiState.nombreLiquidador,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    color = Color(0xFF263C35),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = uiState.empresaLiquidador,
+                                    color = Color.Gray,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -299,7 +337,7 @@ fun TrackingScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             DetalleFila("Subtipo", uiState.subtipo)
                             DetalleFila(etiquetaDetalleBien, uiState.modeloVehiculo.ifBlank { "No especificado" })
-                            DetalleFila("PÃ³liza", uiState.numeroPoliza)
+                            DetalleFila("Póliza", uiState.numeroPoliza)
                             DetalleFila("Aseguradora", uiState.aseguradora)
                         }
                     }
@@ -330,7 +368,7 @@ fun TrackingScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "No registras eventos en curso asociados a tu cuenta. Si tuviste un accidente o daÃ±o vehicular, reporta tu caso aquÃ­.",
+                                text = "No registras eventos en curso asociados a tu cuenta. Si tuviste un accidente o daño vehicular, reporta tu caso aquí.",
                                 fontSize = 13.sp,
                                 color = Color.Gray,
                                 lineHeight = 18.sp
@@ -358,7 +396,7 @@ fun TrackingScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("â„¹ï¸", fontSize = 18.sp)
+                        Text("ℹ️", fontSize = 18.sp)
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "Te notificaremos de inmediato ante cualquier cambio de estado. No necesitas llamar ni visitar una oficina.",
@@ -374,15 +412,22 @@ fun TrackingScreen(
 }
 
 @Composable
-fun InfoBoxItem(titulo: String, valor: String) {
+fun InfoBoxItem(titulo: String, valor: String, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = Color.White.copy(alpha = 0.15f),
-        modifier = Modifier.width(150.dp)
+        modifier = modifier
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Text(titulo, color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
-            Text(valor, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(
+                text = valor,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -406,7 +451,7 @@ fun BadgeEstado(texto: String) {
 
 @Composable
 fun StepperSiniestro(pasoActual: Int) {
-    val pasos = listOf("Recibido", "En evaluaciÃ³n", "En liquidaciÃ³n", "Cerrado")
+    val pasos = listOf("Recibido", "En evaluación", "En liquidación", "Cerrado")
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -423,7 +468,7 @@ fun StepperSiniestro(pasoActual: Int) {
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = if (completado && numero < pasoActual) "âœ“" else "$numero",
+                            text = if (completado && numero < pasoActual) "✓" else "$numero",
                             color = if (completado) Color.Black else Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
@@ -450,7 +495,15 @@ fun DetalleFila(etiqueta: String, valor: String) {
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(etiqueta, color = Color.Gray, fontSize = 13.sp)
-        Text(valor, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = Color(0xFF263C35))
+        Text(etiqueta, color = Color.Gray, fontSize = 13.sp, modifier = Modifier.weight(0.45f))
+        Text(
+            text = valor,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            color = Color(0xFF263C35),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(0.55f)
+        )
     }
 }

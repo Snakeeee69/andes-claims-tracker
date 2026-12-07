@@ -33,11 +33,27 @@ class LoginViewModel(
             return limpio.takeIf { it.length <= 9 }
         }
 
+        fun esRutValido(rutLimpio: String): Boolean {
+            if (rutLimpio.length !in 8..9) return false
+            val cuerpo = rutLimpio.dropLast(1).toIntOrNull() ?: return false
+            val dvIngresado = rutLimpio.last()
+
+            var m = 0
+            var s = 1
+            var t = cuerpo
+            while (t != 0) {
+                s = (s + t % 10 * (9 - m++ % 6)) % 11
+                t /= 10
+            }
+            val dvEsperado = if (s != 0) (s + 47).toChar() else 'K'
+            return dvIngresado == dvEsperado
+        }
+
         fun validarCamposLogin(rut: String, contrasena: String): String? {
-            return if (rut.isBlank() || contrasena.isBlank()) {
-                "El RUT y la contraseÃ±a son obligatorios"
-            } else {
-                null
+            return when {
+                rut.isBlank() || contrasena.isBlank() -> "El RUT y la contraseña son obligatorios"
+                !esRutValido(rut) -> "El RUT ingresado no es válido"
+                else -> null
             }
         }
     }
@@ -67,8 +83,12 @@ class LoginViewModel(
         val rutActual = _uiState.value.rut
         val contrasenaActual = _uiState.value.contrasena
 
-        val rutError = if (rutActual.isBlank()) "Ingresa tu RUT" else null
-        val passError = if (contrasenaActual.isBlank()) "Ingresa tu contraseÃ±a" else null
+        val rutError = when {
+            rutActual.isBlank() -> "Ingresa tu RUT"
+            !esRutValido(rutActual) -> "El RUT ingresado no es válido"
+            else -> null
+        }
+        val passError = if (contrasenaActual.isBlank()) "Ingresa tu contraseña" else null
 
         if (rutError != null || passError != null) {
             _uiState.update {
@@ -133,7 +153,7 @@ class LoginViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            error = "RUT o contraseÃ±a incorrectos"
+                            error = "RUT o contraseña incorrectos"
                         )
                     }
                 }
@@ -141,14 +161,14 @@ class LoginViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = "Sin conexiÃ³n con el servidor (10.0.2.2:8080)"
+                        error = "Sin conexión con el servidor (10.0.2.2:8080)"
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = e.message ?: "No se pudo iniciar sesiÃ³n. IntÃ©ntalo nuevamente."
+                        error = e.message ?: "No se pudo iniciar sesión. Inténtalo nuevamente."
                     )
                 }
             }
@@ -156,39 +176,41 @@ class LoginViewModel(
     }
 
     fun completarCambioClaveObligatorio(
+        codigoVerificacion: String = "",
         nuevaClave: String,
         confirmarClave: String,
         onExito: () -> Unit,
         onError: (String) -> Unit
     ) {
         if (nuevaClave == "123456") {
-            onError("La nueva contraseÃ±a no puede ser la clave provisoria 123456")
+            onError("La nueva contraseña no puede ser la clave provisoria 123456")
             return
         }
         if (nuevaClave.length !in 8..72 || !nuevaClave.any { it.isLetter() } || !nuevaClave.any { it.isDigit() }) {
-            onError("Debe tener entre 8 y 72 caracteres, con letras y nÃºmeros")
+            onError("Debe tener entre 8 y 72 caracteres, con letras y números")
             return
         }
         if (nuevaClave != confirmarClave) {
-            onError("Las contraseÃ±as no coinciden")
+            onError("Las contraseñas no coinciden")
             return
         }
 
         viewModelScope.launch {
             try {
-                val sesion = SesionUsuario.obtenerSesion() ?: error("SesiÃ³n no activa")
+                val sesion = SesionUsuario.obtenerSesion() ?: error("Sesión no activa")
 
                 withContext(Dispatchers.IO) {
                     val response = RetrofitClient.api.cambiarClaveObligatoria(
                         CambioClaveObligatorioRequest(
                             idUsuario = sesion.idUsuario,
-                            nuevaClave = nuevaClave
+                            nuevaClave = nuevaClave,
+                            codigoVerificacion = codigoVerificacion.trim().uppercase().ifBlank { null }
                         )
                     )
                     if (!response.isSuccessful) {
                         val msg = RetrofitClient.extraerMensajeError(
                             response.errorBody()?.string(),
-                            "No se pudo actualizar la contraseÃ±a (${response.code()})"
+                            "No se pudo actualizar la contraseña (${response.code()})"
                         )
                         throw Exception(msg)
                     }
@@ -198,9 +220,9 @@ class LoginViewModel(
                 _uiState.update { it.copy(requiereCambioClave = false) }
                 onExito()
             } catch (e: IOException) {
-                onError("Sin conexiÃ³n con el servidor (10.0.2.2:8080)")
+                onError("Sin conexión con el servidor (10.0.2.2:8080)")
             } catch (e: Exception) {
-                onError(e.message ?: "No se pudo actualizar la contraseÃ±a")
+                onError(e.message ?: "No se pudo actualizar la contraseña")
             }
         }
     }

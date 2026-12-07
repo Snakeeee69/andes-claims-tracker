@@ -21,18 +21,18 @@ class LoginViewModelTest {
     @Test
     fun loginSinRutRetornaError() {
         val error = LoginViewModel.validarCamposLogin("", "Clave123")
-        assertEquals("El RUT y la contraseÃ±a son obligatorios", error)
+        assertEquals("El RUT y la contraseña son obligatorios", error)
     }
 
     @Test
     fun loginSinContrasenaRetornaError() {
-        val error = LoginViewModel.validarCamposLogin("12345678K", "")
-        assertEquals("El RUT y la contraseÃ±a son obligatorios", error)
+        val error = LoginViewModel.validarCamposLogin("12.345.678-5", "")
+        assertEquals("El RUT y la contraseña son obligatorios", error)
     }
 
     @Test
     fun loginConDatosCompletosRetornaNull() {
-        val error = LoginViewModel.validarCamposLogin("12345678K", "Clave123")
+        val error = LoginViewModel.validarCamposLogin("158423715", "Clave123")
         assertNull(error)
     }
 }

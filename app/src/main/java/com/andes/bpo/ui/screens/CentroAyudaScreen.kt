@@ -34,20 +34,20 @@ fun CentroAyudaScreen(navController: NavController) {
     val preguntas = remember {
         listOf(
             PreguntaFrecuente(
-                "Â¿CÃ³mo reporto un siniestro?",
-                "Selecciona 'Reportar siniestro' en la app o ingresa directamente con tu RUT. Tu caso quedarÃ¡ registrado en la etapa 'Recibido'."
+                "¿Cómo reporto un siniestro?",
+                "Selecciona 'Reportar siniestro' en la app o ingresa directamente con tu RUT. Tu caso quedará registrado en la etapa 'Recibido'."
             ),
             PreguntaFrecuente(
-                "Â¿QuÃ© significa cada estado?",
-                "Recibido: registramos tu reporte. En evaluaciÃ³n: revisamos los antecedentes. En liquidaciÃ³n: definimos la resoluciÃ³n. Cerrado: el proceso ha finalizado."
+                "¿Qué significa cada estado?",
+                "Recibido: registramos tu reporte. En evaluación: revisamos los antecedentes. En liquidación: definimos la resolución. Cerrado: el proceso ha finalizado."
             ),
             PreguntaFrecuente(
-                "Â¿CÃ³mo adjunto documentos?",
-                "En la pantalla de tu siniestro, presiona 'Ver / Adjuntar Evidencias'. Puedes capturar una foto con la cÃ¡mara o subir archivos PDF."
+                "¿Cómo adjunto documentos?",
+                "En la pantalla de tu siniestro, presiona 'Ver / Adjuntar Evidencias'. Puedes capturar una foto con la cámara o subir archivos PDF."
             ),
             PreguntaFrecuente(
-                "Â¿Necesito llamar a la aseguradora?",
-                "No es necesario. Todos los avances y resoluciones de tu caso se actualizarÃ¡n en tiempo real directamente en esta aplicaciÃ³n."
+                "¿Necesito llamar a la aseguradora?",
+                "No es necesario. Todos los avances y resoluciones de tu caso se actualizarán en tiempo real directamente en esta aplicación."
             )
         )
     }
@@ -83,7 +83,7 @@ fun CentroAyudaScreen(navController: NavController) {
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Estamos para acompaÃ±arte. Resuelve tus dudas sobre el seguimiento de tu caso.",
+                    text = "Estamos para acompañarte. Resuelve tus dudas sobre el seguimiento de tu caso.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.DarkGray,
                     modifier = Modifier.padding(bottom = 16.dp)

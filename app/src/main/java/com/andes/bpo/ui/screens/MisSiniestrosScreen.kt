@@ -62,9 +62,9 @@ fun MisSiniestrosScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("AÃºn no tienes siniestros registrados", style = MaterialTheme.typography.titleMedium)
+                Text("Aún no tienes siniestros registrados", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
-                Text("Presiona el botÃ³n + para reportar uno.")
+                Text("Presiona el botón + para reportar uno.")
             }
 
             else -> LazyColumn(
@@ -123,12 +123,12 @@ private fun TarjetaSiniestro(
             Text("Reporte: ${siniestro.fechaReporte}", style = MaterialTheme.typography.bodySmall)
             if (expandido) {
                 HorizontalDivider()
-                Text("PÃ³liza: ${siniestro.numeroPoliza}")
+                Text("Póliza: ${siniestro.numeroPoliza}")
                 Text("Ocurrencia: ${siniestro.fechaOcurrencia}")
                 Text("Comuna: ${siniestro.comunaNombre}")
-                Text("DescripciÃ³n: ${siniestro.descripcion}")
+                Text("Descripción: ${siniestro.descripcion}")
                 Text("Liquidador: ${siniestro.liquidadorNombre ?: "Sin asignar"}")
-                Text("PrÃ³ximo paso: ${siniestro.proximoPasoTexto}")
+                Text("Próximo paso: ${siniestro.proximoPasoTexto}")
                 if (siniestro.etapaNombre == "Cerrado") {
                     HorizontalDivider()
                     Text("Resultado del siniestro", fontWeight = FontWeight.Bold)

@@ -19,7 +19,7 @@ object PasswordUtils {
 
     fun generarHash(contrasena: String): PasswordData {
         require(contrasena.isNotBlank()) {
-            "La contraseÃ±a no puede estar vacÃ­a"
+            "La contraseña no puede estar vacía"
         }
 
         val salt = ByteArray(16)
@@ -34,7 +34,7 @@ object PasswordUtils {
 
     fun generarHashBCrypt(contrasena: String): PasswordData {
         require(contrasena.isNotBlank()) {
-            "La contraseÃ±a no puede estar vacÃ­a"
+            "La contraseña no puede estar vacía"
         }
         val salt = BCrypt.gensalt()
         val hash = BCrypt.hashpw(contrasena, salt)

@@ -1,10 +1,13 @@
 ﻿package com.andes.bpo.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -18,12 +21,17 @@ fun CambioClaveObligatorioScreen(
     navController: NavController,
     viewModel: LoginViewModel = viewModel()
 ) {
+    var codigoVerificacion by remember { mutableStateOf("") }
     var nuevaClave by remember { mutableStateOf("") }
     var confirmarClave by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
+    BackHandler(enabled = true) {
+        error = "Debes cambiar tu contraseña provisoria antes de continuar."
+    }
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text("ActualizaciÃ³n obligatoria de clave") }) }
+        topBar = { TopAppBar(title = { Text("Activación de cuenta y cambio de clave") }) }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -33,17 +41,31 @@ fun CambioClaveObligatorioScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                "Ingresaste con una clave provisoria",
+                text = "Ingresaste con una clave temporal",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
-            Text("Por seguridad, debes crear una contraseÃ±a personal antes de operar en Andes BPO.")
+            Text(
+                text = "Ingresa el código de verificación que llegó a tu correo junto con tu nueva contraseña personal.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            OutlinedTextField(
+                value = codigoVerificacion,
+                onValueChange = { codigoVerificacion = it.trim().uppercase(); error = null },
+                label = { Text("Código de verificación (del correo)") },
+                placeholder = { Text("Ej: A8F3K9") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                isError = error != null && codigoVerificacion.isBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
 
             OutlinedTextField(
                 value = nuevaClave,
                 onValueChange = { nuevaClave = it; error = null },
-                label = { Text("Nueva contraseÃ±a") },
-                supportingText = { Text("MÃ­nimo 8 caracteres, letras y nÃºmeros") },
+                label = { Text("Nueva contraseña") },
+                supportingText = { Text("Mínimo 8 caracteres, letras y números") },
                 visualTransformation = PasswordVisualTransformation(),
                 isError = error != null,
                 modifier = Modifier.fillMaxWidth(),
@@ -53,7 +75,7 @@ fun CambioClaveObligatorioScreen(
             OutlinedTextField(
                 value = confirmarClave,
                 onValueChange = { confirmarClave = it; error = null },
-                label = { Text("Confirmar nueva contraseÃ±a") },
+                label = { Text("Confirmar nueva contraseña") },
                 visualTransformation = PasswordVisualTransformation(),
                 isError = error != null,
                 supportingText = { error?.let { Text(it) } },
@@ -63,7 +85,12 @@ fun CambioClaveObligatorioScreen(
 
             Button(
                 onClick = {
+                    if (codigoVerificacion.length < 4) {
+                        error = "Ingresa el código de verificación enviado a tu correo"
+                        return@Button
+                    }
                     viewModel.completarCambioClaveObligatorio(
+                        codigoVerificacion = codigoVerificacion,
                         nuevaClave = nuevaClave,
                         confirmarClave = confirmarClave,
                         onExito = {
@@ -84,7 +111,7 @@ fun CambioClaveObligatorioScreen(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Guardar contraseÃ±a y continuar")
+                Text("Verificar código y guardar contraseña")
             }
         }
     }

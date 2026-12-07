@@ -46,7 +46,7 @@ fun PanelInternoScreen(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryAndes)
             ) {
-                Text("Volver al inicio de sesiÃ³n")
+                Text("Volver al inicio de sesión")
             }
         }
         return

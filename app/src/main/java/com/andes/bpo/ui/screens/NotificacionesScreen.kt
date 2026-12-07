@@ -24,11 +24,15 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.andes.bpo.data.local.AppDatabase
 import com.andes.bpo.data.local.entity.AvisoEntity
+import com.andes.bpo.data.remote.NotificacionRemoteDto
+import com.andes.bpo.data.remote.RetrofitClient
 import com.andes.bpo.ui.theme.BackgroundAndes
 import com.andes.bpo.ui.theme.MintAndes
 import com.andes.bpo.ui.theme.PrimaryAndes
 import com.andes.bpo.utils.SesionUsuario
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,19 +41,64 @@ fun NotificacionesScreen(navController: NavController, rut: String = "") {
     val scope = rememberCoroutineScope()
     val db = remember { AppDatabase.getDatabase(context, scope) }
     val sesion = SesionUsuario.obtenerSesion()
+    val rutConsulta = rut.ifBlank { sesion?.rut.orEmpty() }
 
-    val avisos by remember(sesion?.idUsuario) {
+    val avisosLocales by remember(sesion?.idUsuario) {
         if (sesion != null) db.siniestroDao().getAvisosPorUsuario(sesion.idUsuario)
         else db.siniestroDao().getAvisos()
     }.collectAsState(initial = emptyList())
+
+    var avisosRemotos by remember { mutableStateOf<List<AvisoEntity>>(emptyList()) }
+    var cargandoRemoto by remember { mutableStateOf(true) }
 
     val todosLosCasos by db.siniestroDao().getTodosLosSiniestros().collectAsState(initial = emptyList())
 
     var soloNoLeidas by remember { mutableStateOf(false) }
     var avisoSeleccionado by remember { mutableStateOf<AvisoEntity?>(null) }
 
+    LaunchedEffect(rutConsulta) {
+        cargandoRemoto = true
+        if (rutConsulta.isNotBlank()) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val response = RetrofitClient.api.listarNotificacionesUsuario(rutConsulta)
+                    if (response.isSuccessful) {
+                        val lista = response.body().orEmpty()
+                        avisosRemotos = lista.mapIndexed { idx, dto ->
+                            mapearNotificacionRemota(sesion?.idUsuario ?: 0, idx, dto)
+                        }
+                    }
+                }
+            }
+        }
+        cargandoRemoto = false
+    }
+
+    val avisos = remember(avisosRemotos, avisosLocales) {
+        val mensajesRemotos = avisosRemotos.map { it.mensaje.trim() }.toSet()
+        val localesSinDuplicar = avisosLocales.filter { it.mensaje.trim() !in mensajesRemotos }
+        (avisosRemotos + localesSinDuplicar).sortedByDescending { it.fechaHora }
+    }
+
     val avisosFiltrados = if (soloNoLeidas) avisos.filter { !it.leido } else avisos
     val noLeidosCount = avisos.count { !it.leido }
+
+    fun marcarComoLeido(aviso: AvisoEntity) {
+        if (aviso.leido) return
+        if (aviso.idAviso < 0) {
+            val idRemoto = (-aviso.idAviso).toLong()
+            avisosRemotos = avisosRemotos.map {
+                if (it.idAviso == aviso.idAviso) it.copy(leido = true) else it
+            }
+            scope.launch(Dispatchers.IO) {
+                runCatching { RetrofitClient.api.marcarNotificacionLeida(idRemoto) }
+            }
+        } else {
+            scope.launch {
+                db.siniestroDao().actualizarEstadoAviso(aviso.idAviso, "LEIDO")
+            }
+        }
+    }
 
     avisoSeleccionado?.let { aviso ->
         val numSiniestro = Regex("SIN-[A-Z0-9-]+").find(aviso.mensaje)?.value
@@ -60,7 +109,7 @@ fun NotificacionesScreen(navController: NavController, rut: String = "") {
         AlertDialog(
             onDismissRequest = { avisoSeleccionado = null },
             containerColor = Color.White,
-            title = { Text("Detalle de NotificaciÃ³n", fontWeight = FontWeight.Bold, color = PrimaryAndes) },
+            title = { Text("Detalle de Notificación", fontWeight = FontWeight.Bold, color = PrimaryAndes) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(aviso.fechaHora, fontSize = 12.sp, color = Color.Gray)
@@ -121,13 +170,9 @@ fun NotificacionesScreen(navController: NavController, rut: String = "") {
                 actions = {
                     if (noLeidosCount > 0) {
                         IconButton(onClick = {
-                            scope.launch {
-                                avisos.filter { !it.leido }.forEach {
-                                    db.siniestroDao().actualizarEstadoAviso(it.idAviso, "LEIDO")
-                                }
-                            }
+                            avisos.filter { !it.leido }.forEach { marcarComoLeido(it) }
                         }) {
-                            Icon(Icons.Default.DoneAll, contentDescription = "Marcar todas como leÃ­das", tint = PrimaryAndes)
+                            Icon(Icons.Default.DoneAll, contentDescription = "Marcar todas como leídas", tint = PrimaryAndes)
                         }
                     }
                 },
@@ -154,11 +199,15 @@ fun NotificacionesScreen(navController: NavController, rut: String = "") {
                 FilterChip(
                     selected = soloNoLeidas,
                     onClick = { soloNoLeidas = true },
-                    label = { Text("No leÃ­das ($noLeidosCount)") }
+                    label = { Text("No leídas ($noLeidosCount)") }
                 )
             }
 
-            if (avisosFiltrados.isEmpty()) {
+            if (cargandoRemoto && avisosFiltrados.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = PrimaryAndes)
+                }
+            } else if (avisosFiltrados.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("No tienes notificaciones en esta vista.", color = Color.Gray)
                 }
@@ -175,11 +224,7 @@ fun NotificacionesScreen(navController: NavController, rut: String = "") {
                                 .fillMaxWidth()
                                 .clickable {
                                     avisoSeleccionado = aviso
-                                    if (!aviso.leido) {
-                                        scope.launch {
-                                            db.siniestroDao().actualizarEstadoAviso(aviso.idAviso, "LEIDO")
-                                        }
-                                    }
+                                    marcarComoLeido(aviso)
                                 },
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(containerColor = bg)
@@ -214,4 +259,19 @@ fun NotificacionesScreen(navController: NavController, rut: String = "") {
             }
         }
     }
+}
+
+private fun mapearNotificacionRemota(
+    idUsuario: Int,
+    index: Int,
+    dto: NotificacionRemoteDto
+): AvisoEntity {
+    val idNegativo = -(dto.idNotificacion?.toInt() ?: (90000 + index))
+    return AvisoEntity(
+        idAviso = idNegativo,
+        idUsuario = idUsuario,
+        mensaje = dto.mensaje,
+        fechaHora = dto.fechaCreacion.orEmpty(),
+        leido = dto.leida
+    )
 }

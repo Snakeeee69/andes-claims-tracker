@@ -16,6 +16,11 @@ interface UsuarioDao {
         usuario: UsuarioEntity
     ): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun guardarUsuariosRemotos(
+        usuarios: List<UsuarioEntity>
+    )
+
     @Query("SELECT * FROM usuarios WHERE rut = :rut LIMIT 1")
     suspend fun buscarPorRut(
         rut: String
@@ -25,8 +30,10 @@ interface UsuarioDao {
     suspend fun buscarPorId(
         id: Int
     ): UsuarioEntity?
+
     @Query("DELETE FROM usuarios WHERE idUsuario = :idUsuario")
     suspend fun eliminarUsuarioPorId(idUsuario: Int): Int
+
     @Update
     suspend fun actualizarUsuario(
         usuario: UsuarioEntity
